@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+/*
+ * Blue Felt Tabletop Theme Tokens
+ * Structured with CSS custom properties so additional table themes can be swapped in cleanly later.
+ */
+:root,
+[data-theme="blue-felt"] {
+  --felt-bg-center: #194170;
+  --felt-bg-mid: #122f54;
+  --felt-bg-edge: #0a1b33;
+  --felt-surface: rgba(9, 24, 46, 0.72);
+  --felt-surface-elevated: rgba(13, 35, 65, 0.9);
+  --felt-surface-soft: rgba(255, 255, 255, 0.06);
+  --felt-border: rgba(219, 184, 108, 0.28);
+  --felt-border-strong: rgba(235, 202, 128, 0.58);
+  --felt-text: #f6f1e6;
+  --felt-text-muted: #b7cae0;
+  --felt-gold: #e6be67;
+  --felt-gold-bright: #f7da92;
+  --felt-gold-dark: #9e7422;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+  margin: 0;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  color: var(--felt-text);
+  background-color: var(--felt-bg-edge);
+  background-image:
+    /* Subtle woven felt grain */
+    radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0),
+    radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 0),
+    /* Overhead table lamp glow */
+    radial-gradient(ellipse at 50% 0%, rgba(56, 126, 204, 0.34), transparent 62%),
+    /* Base blue felt radial vignette */
+    radial-gradient(circle at 50% 42%, var(--felt-bg-center) 0%, var(--felt-bg-mid) 52%, var(--felt-bg-edge) 100%);
+  background-size: 6px 6px, 8px 8px, 100% 100%, 100% 100%;
+  background-position: 0 0, 3px 3px, 0 0, 0 0;
+  background-attachment: fixed;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tactile card lift on the felt */
+.felt-card {
+  box-shadow:
+    0 6px 18px rgba(4, 12, 24, 0.42),
+    0 1px 2px rgba(4, 12, 24, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.felt-card-dark {
+  box-shadow:
+    0 6px 18px rgba(4, 12, 24, 0.52),
+    0 1px 2px rgba(4, 12, 24, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
