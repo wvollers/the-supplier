@@ -51,3 +51,10 @@ npm run build
 2. Tap the **Share** button (square with upward arrow).
 3. Tap **Add to Home Screen** and confirm **The Supplier**.
 4. Launch **The Supplier** from your Home Screen — it runs full-screen and works completely **offline**!
+
+---
+
+## Future Ideas
+
+Planned enhancements for future releases are tracked in [ROADMAP.md](./ROADMAP.md).
+
