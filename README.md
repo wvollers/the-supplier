@@ -4,7 +4,7 @@ An offline-first Progressive Web App (PWA) for picking balanced, randomized **Do
 
 ## Features
 - **Complete Official Catalog:** All 16 official Dominion expansions (1st & 2nd Editions deduplicated cleanly), Promo cards & events, and all 193 Landscapes (Events, Landmarks, Projects, Ways, Traits, Allies, and Prophecies).
-- **Independent Presets:** Mix any **Expansion Set** (location box collection) with any **House Rules** preset.
+- **Independent Presets:** Mix any **Expansion Set** (box & promo collection) with any **House Rules** preset.
 - **Hard & Soft Constraint Solver:** Unbiased randomized generation obeying **Required (Hard)** rules, relaxing **Preferred (Soft)** rules gracefully with clear badges, and explaining impossible rule conflicts upfront.
 - **Full Official Setup Support:** Automatically resolves Young Witch (Bane), Way of the Mouse, Ferryman, Riverboat, Approaching Army, Druid's 3 Boons, Obelisk & Trait targets, Allies (for Liaisons), Prophecies (for Omens), Platinum/Colony & Shelters rules (`Official Rules`, `Always`, or `Never`), and compiles a tap-to-check **Setup Checklist**.
 - **Saved Kingdoms Archive:** Finalize and store kingdoms with **Good / Bad / Unrated** ratings, custom names, notes, search, and 1-tap **Load onto Table**.

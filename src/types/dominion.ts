@@ -152,7 +152,7 @@ export interface ExpansionSetPreset {
   id: string;
   name: string;
   enabledExpansions: ExpansionId[];
-  /** Individual Promo card/landscape IDs enabled in this location set. */
+  /** Individual Promo card/landscape IDs enabled in this expansion set. */
   enabledPromos: string[];
 }
 

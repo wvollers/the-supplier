@@ -54,7 +54,7 @@ export function ExpansionSetsView({
   const handleCreateNew = () => {
     const created: ExpansionSetPreset = {
       id: generateId('exp'),
-      name: `New Location (${expansionSets.length + 1})`,
+      name: `New Expansion Set (${expansionSets.length + 1})`,
       enabledExpansions: ['base-2e'],
       enabledPromos: [],
     };
@@ -133,7 +133,7 @@ export function ExpansionSetsView({
             </button>
           </div>
           <p className="text-xs text-[var(--felt-text-muted)]">
-            Store which boxes are available at each location.
+            Store named collections of expansions and promos to switch between easily.
           </p>
 
           <div className="space-y-1.5">
@@ -178,7 +178,7 @@ export function ExpansionSetsView({
             <div className="flex-1 min-w-[200px]">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--felt-text-muted)]">
-                  Location / Set Name
+                  Expansion Set Name
                 </label>
                 <span className="text-[11px] font-medium text-emerald-300/90">
                   Changes saved automatically
