@@ -254,7 +254,7 @@ export function ExpansionSetsView({
                 }
                 className="rounded-lg border border-white/15 bg-white/8 px-2.5 py-1 font-semibold text-white hover:bg-white/15 cursor-pointer"
               >
-                All 2nd Ed. & Modern
+                All Current Editions
               </button>
               <button
                 type="button"
