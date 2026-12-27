@@ -1,4 +1,4 @@
-import { Lock, LockOpen, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { AlertTriangle, Lock, LockOpen, RefreshCw, Search, Sparkles } from 'lucide-react';
 import type { KingdomCard, TraitAssignment } from '../types/dominion';
 import { CostBadge } from './CostBadge';
 import { getCardVisualTheme, TAG_LABELS, TAG_LABELS_DARK } from './cardColors';
@@ -6,6 +6,7 @@ import { getCardVisualTheme, TAG_LABELS, TAG_LABELS_DARK } from './cardColors';
 interface KingdomCardTileProps {
   card: KingdomCard;
   locked: boolean;
+  missingFromCollection?: boolean;
   traitAssignment?: TraitAssignment;
   isObeliskTarget?: boolean;
   onToggleLock: (cardId: string) => void;
@@ -16,6 +17,7 @@ interface KingdomCardTileProps {
 export function KingdomCardTile({
   card,
   locked,
+  missingFromCollection,
   traitAssignment,
   isObeliskTarget,
   onToggleLock,
@@ -56,9 +58,15 @@ export function KingdomCardTile({
         </p>
       </div>
 
-      {/* Attached Trait / Obelisk banner */}
-      {(traitAssignment || isObeliskTarget) && (
+      {/* Attached Trait / Obelisk / Missing-from-Collection banner */}
+      {(missingFromCollection || traitAssignment || isObeliskTarget) && (
         <div className="flex flex-wrap gap-1.5 px-3 pt-2">
+          {missingFromCollection && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-rose-700 text-rose-50 px-2.5 py-0.5 text-[11px] font-bold shadow-sm">
+              <AlertTriangle className="w-3 h-3" />
+              Not in Collection
+            </span>
+          )}
           {traitAssignment && (
             <span className="inline-flex items-center gap-1 rounded-full bg-purple-700 text-purple-50 px-2.5 py-0.5 text-[11px] font-semibold shadow-sm">
               <Sparkles className="w-3 h-3" />

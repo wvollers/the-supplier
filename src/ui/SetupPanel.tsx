@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  AlertTriangle,
   Check,
   CheckSquare,
   ClipboardCopy,
@@ -23,6 +24,8 @@ import { getCardVisualTheme, LANDSCAPE_COLORS } from './cardColors';
 
 interface SetupPanelProps {
   kingdom: GeneratedKingdom;
+  eligibleCardIds: ReadonlySet<string>;
+  eligibleLandscapeIds: ReadonlySet<string>;
   onToggleColony: () => void;
   onToggleShelters: () => void;
   onSwapLinkedCard: (kind: LinkedCardAssignment['kind']) => void;
@@ -42,7 +45,15 @@ const KIND_BADGE_LABELS: Record<SetupItemKind, string> = {
   token: 'Tokens',
 };
 
-function LandscapeTile({ landscape, subtitle }: { landscape: LandscapeCard; subtitle?: string }) {
+function LandscapeTile({
+  landscape,
+  subtitle,
+  missingFromCollection,
+}: {
+  landscape: LandscapeCard;
+  subtitle?: string;
+  missingFromCollection?: boolean;
+}) {
   const colors = LANDSCAPE_COLORS[landscape.landscapeType];
   return (
     <div
@@ -65,6 +76,12 @@ function LandscapeTile({ landscape, subtitle }: { landscape: LandscapeCard; subt
         </span>
       </div>
       <div className="px-3 py-2 text-xs leading-snug">
+        {missingFromCollection && (
+          <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-rose-700 text-rose-50 px-2 py-0.5 text-[10px] font-bold">
+            <AlertTriangle className="w-3 h-3" />
+            Not in Collection
+          </span>
+        )}
         {subtitle && (
           <p className="mb-1 font-semibold text-purple-900">{subtitle}</p>
         )}
@@ -77,6 +94,8 @@ function LandscapeTile({ landscape, subtitle }: { landscape: LandscapeCard; subt
 
 export function SetupPanel({
   kingdom,
+  eligibleCardIds,
+  eligibleLandscapeIds,
   onToggleColony,
   onToggleShelters,
   onSwapLinkedCard,
@@ -137,7 +156,12 @@ export function SetupPanel({
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {allLandscapes.map(({ item, subtitle }) => (
-              <LandscapeTile key={item.id} landscape={item} subtitle={subtitle} />
+              <LandscapeTile
+                key={item.id}
+                landscape={item}
+                subtitle={subtitle}
+                missingFromCollection={!eligibleLandscapeIds.has(item.id)}
+              />
             ))}
           </div>
         </div>
@@ -156,6 +180,7 @@ export function SetupPanel({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {kingdom.linkedCards.map((linked) => {
               const theme = getCardVisualTheme(linked.card.types);
+              const missing = !eligibleCardIds.has(linked.card.id);
               return (
                 <div
                   key={`${linked.kind}-${linked.card.id}`}
@@ -166,10 +191,18 @@ export function SetupPanel({
                     color: theme.bodyText,
                   }}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-[#132f54] text-[var(--felt-gold-bright)] px-2.5 py-0.5 text-[11px] font-bold">
-                      {linked.label} ({linked.sourceName})
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-[#132f54] text-[var(--felt-gold-bright)] px-2.5 py-0.5 text-[11px] font-bold">
+                        {linked.label} ({linked.sourceName})
+                      </span>
+                      {missing && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-700 text-rose-50 px-2 py-0.5 text-[10px] font-bold">
+                          <AlertTriangle className="w-3 h-3" />
+                          Not in Collection
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[11px] font-semibold" style={{ color: theme.mutedText }}>
                       {linked.card.expansionLabel}
                     </span>

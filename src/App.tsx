@@ -15,7 +15,11 @@ import {
   LockOpen,
   Sliders,
 } from 'lucide-react';
-import { getCostSortValue } from './data/catalog';
+import {
+  getCostSortValue,
+  getEligibleCardsForExpansionSet,
+  getEligibleLandscapesForExpansionSet,
+} from './data/catalog';
 import { countMetric } from './engine/rules';
 import {
   replaceDruidBoon,
@@ -290,6 +294,37 @@ export default function App() {
     setState((prev) => applyBackup(prev, payload, mode));
   };
 
+  const eligibleCardIds = useMemo(
+    () => new Set(getEligibleCardsForExpansionSet(activeExpansionSet).map((c) => c.id)),
+    [activeExpansionSet],
+  );
+
+  const eligibleLandscapeIds = useMemo(
+    () => new Set(getEligibleLandscapesForExpansionSet(activeExpansionSet).map((l) => l.id)),
+    [activeExpansionSet],
+  );
+
+  const missingCollectionItems = useMemo(() => {
+    if (!kingdom) return [];
+    const missing: string[] = [];
+    for (const c of kingdom.cards) {
+      if (!eligibleCardIds.has(c.id)) missing.push(c.name);
+    }
+    for (const l of kingdom.linkedCards) {
+      if (!eligibleCardIds.has(l.card.id)) missing.push(`${l.card.name} (${l.label})`);
+    }
+    for (const ls of kingdom.landscapes) {
+      if (!eligibleLandscapeIds.has(ls.id)) missing.push(ls.name);
+    }
+    if (kingdom.ally && !eligibleLandscapeIds.has(kingdom.ally.id)) {
+      missing.push(kingdom.ally.name);
+    }
+    if (kingdom.prophecy && !eligibleLandscapeIds.has(kingdom.prophecy.id)) {
+      missing.push(kingdom.prophecy.name);
+    }
+    return missing;
+  }, [kingdom, eligibleCardIds, eligibleLandscapeIds]);
+
   const sortedCards = useMemo(() => {
     if (!kingdom) return [];
     const copy = [...kingdom.cards];
@@ -498,6 +533,26 @@ export default function App() {
               </div>
             )}
 
+            {/* Missing-from-Collection Notice Banner */}
+            {missingCollectionItems.length > 0 && (
+              <div className="rounded-2xl border border-amber-400/50 bg-amber-950/55 p-4 shadow-lg">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+                  <div className="text-xs text-amber-100">
+                    <h2 className="text-sm font-bold text-amber-50">
+                      {missingCollectionItems.length} item
+                      {missingCollectionItems.length === 1 ? ' is' : 's are'} not in &ldquo;
+                      {activeExpansionSet.name}&rdquo;
+                    </h2>
+                    <p className="mt-1 text-amber-200/95">
+                      Missing: <span className="font-semibold">{missingCollectionItems.join(', ')}</span>.
+                      Switch your active Collection or use <strong>Swap / Pick</strong> on the flagged cards.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Rule Satisfaction, Mechanic Summary & Sort Bar */}
             {kingdom && (
               <section className="rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-surface)] p-3.5 space-y-3">
@@ -616,6 +671,7 @@ export default function App() {
                       key={card.id}
                       card={card}
                       locked={lockedCardIds.includes(card.id)}
+                      missingFromCollection={!eligibleCardIds.has(card.id)}
                       traitAssignment={kingdom.traitAssignments.find(
                         (t) => t.targetCardId === card.id,
                       )}
@@ -633,6 +689,8 @@ export default function App() {
             {kingdom && (
               <SetupPanel
                 kingdom={kingdom}
+                eligibleCardIds={eligibleCardIds}
+                eligibleLandscapeIds={eligibleLandscapeIds}
                 onToggleColony={handleToggleColony}
                 onToggleShelters={handleToggleShelters}
                 onSwapLinkedCard={handleSwapLinkedCard}
