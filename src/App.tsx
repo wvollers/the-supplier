@@ -20,7 +20,7 @@ import {
   getEligibleCardsForExpansionSet,
   getEligibleLandscapesForExpansionSet,
 } from './data/catalog';
-import { countMetric } from './engine/rules';
+import { countMetric, evaluateBalanceRules } from './engine/rules';
 import {
   replaceDruidBoon,
   replaceLinkedCard,
@@ -136,16 +136,14 @@ export default function App() {
   }, []);
 
   const handleSelectExpansionSet = (nextId: string, switchToTable = false) => {
-    const nextExp = state.expansionSets.find((s) => s.id === nextId) ?? state.expansionSets[0];
-    setState((prev) => ({ ...prev, activeExpansionSetId: nextId, lockedCardIds: [] }));
-    handleGenerate(nextExp, activeHouseRules, false);
+    setState((prev) => ({ ...prev, activeExpansionSetId: nextId }));
+    setConflicts([]);
     if (switchToTable) setActiveTab('table');
   };
 
   const handleSelectHouseRules = (nextId: string, switchToTable = false) => {
-    const nextRules = state.houseRules.find((r) => r.id === nextId) ?? state.houseRules[0];
     setState((prev) => ({ ...prev, activeHouseRulesId: nextId }));
-    handleGenerate(activeExpansionSet, nextRules, true);
+    setConflicts([]);
     if (switchToTable) setActiveTab('table');
   };
 
@@ -345,6 +343,15 @@ export default function App() {
     }
     return copy.sort((a, b) => a.name.localeCompare(b.name) * dir);
   }, [kingdom, sortMode, sortAsc]);
+
+  const liveRuleEvaluations = useMemo(() => {
+    if (!kingdom) return [];
+    return evaluateBalanceRules(
+      kingdom.cards,
+      activeHouseRules.balanceRules,
+      activeHouseRules.costRangeRule,
+    ).evaluations;
+  }, [kingdom, activeHouseRules]);
 
   const mechanicCounts = useMemo(() => {
     if (!kingdom) return null;
@@ -546,7 +553,8 @@ export default function App() {
                     </h2>
                     <p className="mt-1 text-amber-200/95">
                       Missing: <span className="font-semibold">{missingCollectionItems.join(', ')}</span>.
-                      Switch your active Collection or use <strong>Swap / Pick</strong> on the flagged cards.
+                      Switch your active Collection, click <strong>Deal Kingdom</strong>, or use{' '}
+                      <strong>Swap / Pick</strong> on the flagged cards.
                     </p>
                   </div>
                 </div>
@@ -629,9 +637,9 @@ export default function App() {
                   </div>
                 </div>
 
-                {kingdom.ruleEvaluations.length > 0 && (
+                {liveRuleEvaluations.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-2 border-t border-white/10">
-                    {kingdom.ruleEvaluations.map((ev) => {
+                    {liveRuleEvaluations.map((ev) => {
                       const statusClass = ev.satisfied
                         ? 'border-emerald-400/35 bg-emerald-950/40 text-emerald-200'
                         : ev.priority === 'required'
