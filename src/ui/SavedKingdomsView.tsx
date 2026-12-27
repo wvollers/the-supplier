@@ -114,34 +114,71 @@ export function SavedKingdomsView({
       {/* Filter & Search Bar */}
       <div className="rounded-2xl border border-[var(--felt-border)] bg-[var(--felt-surface)] p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              ['all', 'All', counts.all],
-              ['good', 'Good', counts.good],
-              ['unrated', 'Unrated', counts.unrated],
-              ['bad', 'Bad', counts.bad],
-            ] as const
-          ).map(([key, label, count]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilter(key)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                filter === key
-                  ? key === 'good'
-                    ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100'
-                    : key === 'bad'
-                      ? 'border-rose-400 bg-rose-500/25 text-rose-100'
-                      : 'border-[var(--felt-gold)] bg-[var(--felt-gold)] text-[#1f1503]'
-                  : 'border-white/12 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10'
-              }`}
-            >
-              {label}
-              <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] leading-none">
-                {count}
-              </span>
-            </button>
-          ))}
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              filter === 'all'
+                ? 'border-[var(--felt-gold)] bg-[var(--felt-gold)] text-[#1f1503]'
+                : 'border-white/12 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10'
+            }`}
+          >
+            All
+            <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] leading-none">
+              {counts.all}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFilter('good')}
+            title="Filter by Thumbs Up"
+            aria-label="Filter by Thumbs Up"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              filter === 'good'
+                ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100'
+                : 'border-white/12 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10 hover:text-emerald-200'
+            }`}
+          >
+            <ThumbsUp className="w-3.5 h-3.5" />
+            <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] leading-none">
+              {counts.good}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFilter('unrated')}
+            title="Filter by Unrated"
+            aria-label="Filter by Unrated"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              filter === 'unrated'
+                ? 'border-[var(--felt-gold)] bg-[var(--felt-gold)] text-[#1f1503]'
+                : 'border-white/12 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            <CircleMinus className="w-3.5 h-3.5" />
+            <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] leading-none">
+              {counts.unrated}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFilter('bad')}
+            title="Filter by Thumbs Down"
+            aria-label="Filter by Thumbs Down"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+              filter === 'bad'
+                ? 'border-rose-400 bg-rose-500/25 text-rose-100'
+                : 'border-white/12 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10 hover:text-rose-200'
+            }`}
+          >
+            <ThumbsDown className="w-3.5 h-3.5" />
+            <span className="rounded-full bg-black/25 px-1.5 py-0.5 text-[10px] leading-none">
+              {counts.bad}
+            </span>
+          </button>
         </div>
 
         <div className="relative flex-1 min-w-[220px] max-w-sm">
@@ -167,7 +204,7 @@ export function SavedKingdomsView({
           </p>
           <p className="text-xs text-[var(--felt-text-muted)]">
             {savedKingdoms.length === 0
-              ? 'Deal a kingdom on the Table tab and click "Save Kingdom" to store it here, then mark it Good or Bad after playing.'
+              ? 'Deal a kingdom on the Table tab and click "Save Kingdom" to store it here, then rate it with thumbs up or thumbs down after playing.'
               : 'Try switching the rating filter or clearing your search.'}
           </p>
         </div>
@@ -206,45 +243,46 @@ export function SavedKingdomsView({
                       </p>
                     </div>
 
-                    {/* 1-Tap Rating Pills */}
-                    <div className="inline-flex rounded-xl border border-white/15 bg-black/25 p-0.5 text-[11px]">
+                    {/* 1-Tap Rating Icon Pills */}
+                    <div className="inline-flex rounded-xl border border-white/15 bg-black/25 p-0.5">
                       <button
                         type="button"
                         onClick={() => setRating(item.id, 'good')}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold transition cursor-pointer ${
+                        className={`inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 transition cursor-pointer ${
                           item.rating === 'good'
-                            ? 'bg-emerald-500/80 text-white'
-                            : 'text-[var(--felt-text-muted)] hover:text-white'
+                            ? 'bg-emerald-500/80 text-white shadow-sm'
+                            : 'text-[var(--felt-text-muted)] hover:text-emerald-200'
                         }`}
-                        title="Mark as Good"
+                        title="Thumbs up"
+                        aria-label="Thumbs up"
                       >
-                        <ThumbsUp className="w-3 h-3" />
-                        Good
+                        <ThumbsUp className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setRating(item.id, 'unrated')}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold transition cursor-pointer ${
+                        className={`inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 transition cursor-pointer ${
                           item.rating === 'unrated'
-                            ? 'bg-[var(--felt-gold)] text-[#1f1503]'
+                            ? 'bg-[var(--felt-gold)] text-[#1f1503] shadow-sm'
                             : 'text-[var(--felt-text-muted)] hover:text-white'
                         }`}
-                        title="Mark as Unrated"
+                        title="Unrated"
+                        aria-label="Unrated"
                       >
-                        <CircleMinus className="w-3 h-3" />
+                        <CircleMinus className="w-4 h-4" />
                       </button>
                       <button
                         type="button"
                         onClick={() => setRating(item.id, 'bad')}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 font-bold transition cursor-pointer ${
+                        className={`inline-flex items-center justify-center rounded-lg px-2.5 py-1.5 transition cursor-pointer ${
                           item.rating === 'bad'
-                            ? 'bg-rose-500/80 text-white'
-                            : 'text-[var(--felt-text-muted)] hover:text-white'
+                            ? 'bg-rose-500/80 text-white shadow-sm'
+                            : 'text-[var(--felt-text-muted)] hover:text-rose-200'
                         }`}
-                        title="Mark as Bad"
+                        title="Thumbs down"
+                        aria-label="Thumbs down"
                       >
-                        <ThumbsDown className="w-3 h-3" />
-                        Bad
+                        <ThumbsDown className="w-4 h-4" />
                       </button>
                     </div>
                   </div>

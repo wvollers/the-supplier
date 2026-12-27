@@ -81,38 +81,41 @@ export function SaveKingdomModal({ defaultName, onSave, onClose }: SaveKingdomMo
               <button
                 type="button"
                 onClick={() => setRating('good')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
+                title="Thumbs up"
+                aria-label="Thumbs up"
+                className={`inline-flex items-center justify-center rounded-xl border py-2.5 transition cursor-pointer ${
                   rating === 'good'
                     ? 'border-emerald-400 bg-emerald-500/25 text-emerald-100'
-                    : 'border-white/15 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10'
+                    : 'border-white/15 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10 hover:text-emerald-200'
                 }`}
               >
-                <ThumbsUp className="w-3.5 h-3.5" />
-                Good
+                <ThumbsUp className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setRating('unrated')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
+                title="Unrated"
+                aria-label="Unrated"
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition cursor-pointer ${
                   rating === 'unrated'
                     ? 'border-[var(--felt-gold)] bg-[var(--felt-gold)]/20 text-[var(--felt-gold-bright)]'
                     : 'border-white/15 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10'
                 }`}
               >
-                <CircleMinus className="w-3.5 h-3.5" />
-                Unrated
+                <CircleMinus className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setRating('bad')}
-                className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold transition cursor-pointer ${
+                title="Thumbs down"
+                aria-label="Thumbs down"
+                className={`inline-flex items-center justify-center rounded-xl border py-2.5 transition cursor-pointer ${
                   rating === 'bad'
                     ? 'border-rose-400 bg-rose-500/25 text-rose-100'
-                    : 'border-white/15 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10'
+                    : 'border-white/15 bg-white/5 text-[var(--felt-text-muted)] hover:bg-white/10 hover:text-rose-200'
                 }`}
               >
-                <ThumbsDown className="w-3.5 h-3.5" />
-                Bad
+                <ThumbsDown className="w-4 h-4" />
               </button>
             </div>
           </div>
