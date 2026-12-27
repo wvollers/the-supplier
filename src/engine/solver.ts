@@ -1,6 +1,7 @@
 import { getEligibleCardsForExpansionSet } from '../data/catalog';
 import type {
   BalanceRule,
+  CostRangeRule,
   ExpansionSetPreset,
   GeneratedKingdom,
   HouseRulesPreset,
@@ -9,7 +10,9 @@ import type {
 } from '../types/dominion';
 import { cryptoRandom, pickRandom, sampleUnique, shuffle, type RngFn } from './random';
 import {
+  cardInPureCoinRange,
   cardMatchesMetric,
+  cardMatchesPureCoinCost,
   countMetric,
   evaluateBalanceRules,
   preflightValidateRules,
@@ -38,8 +41,12 @@ interface CandidateScore {
   softViolations: number;
 }
 
-function scoreCandidate(cards: KingdomCard[], rules: readonly BalanceRule[]): CandidateScore {
-  const { hardViolations, softViolations } = evaluateBalanceRules(cards, rules);
+function scoreCandidate(
+  cards: KingdomCard[],
+  rules: readonly BalanceRule[],
+  costRangeRule?: CostRangeRule,
+): CandidateScore {
+  const { hardViolations, softViolations } = evaluateBalanceRules(cards, rules, costRangeRule);
   return {
     cards,
     hardViolations: hardViolations.length,
@@ -78,20 +85,50 @@ function buildGuidedCandidate(
   lockedCards: readonly KingdomCard[],
   rules: readonly BalanceRule[],
   rng: RngFn,
+  costRangeRule?: CostRangeRule,
 ): KingdomCard[] {
   const activeRules = rules.filter((r) => r.enabled);
   const requiredRules = activeRules.filter((r) => r.priority === 'required');
   const preferredRules = activeRules.filter((r) => r.priority === 'preferred');
 
+  const requireOnlyRange =
+    costRangeRule?.enabled &&
+    costRangeRule.priority === 'required' &&
+    (costRangeRule.mode === 'only' || costRangeRule.mode === 'coverAndOnly');
+  const preferOnlyRange =
+    costRangeRule?.enabled &&
+    costRangeRule.priority === 'preferred' &&
+    (costRangeRule.mode === 'only' || costRangeRule.mode === 'coverAndOnly');
+
+  const effectivePool =
+    requireOnlyRange && costRangeRule
+      ? unlockedPool.filter((c) => cardInPureCoinRange(c, costRangeRule.minCoins, costRangeRule.maxCoins))
+      : unlockedPool;
+
   const chosen: KingdomCard[] = [...lockedCards];
   const chosenIds = new Set<string>(chosen.map((c) => c.id));
-  const shuffledPool = shuffle(unlockedPool, rng);
+  const shuffledPool = shuffle(effectivePool, rng);
 
   const pickOneMatching = (predicate: (c: KingdomCard) => boolean, respectHardCaps: boolean): KingdomCard | undefined => {
     const candidates = shuffledPool.filter(
       (c) => !chosenIds.has(c.id) && predicate(c) && (!respectHardCaps || !violatesHardCap(chosen, c, requiredRules)),
     );
     return pickRandom(candidates, rng);
+  };
+
+  const fillCostCoverage = (rule: CostRangeRule) => {
+    if (rule.mode !== 'cover' && rule.mode !== 'coverAndOnly') return;
+    const costs: number[] = [];
+    for (let c = rule.minCoins; c <= rule.maxCoins; c++) costs.push(c);
+    for (const targetCost of shuffle(costs, rng)) {
+      if (chosen.length >= KINGDOM_SIZE) break;
+      if (chosen.some((card) => cardMatchesPureCoinCost(card, targetCost))) continue;
+      const picked = pickOneMatching((card) => cardMatchesPureCoinCost(card, targetCost), true);
+      if (picked) {
+        chosen.push(picked);
+        chosenIds.add(picked.id);
+      }
+    }
   };
 
   const fillMinRules = (ruleList: readonly BalanceRule[]) => {
@@ -122,19 +159,28 @@ function buildGuidedCandidate(
     }
   };
 
-  // 1. Fill Required minimums in randomized order
+  // 1. Fill Required minimums & Required cost coverage in randomized order
+  if (costRangeRule?.enabled && costRangeRule.priority === 'required') {
+    fillCostCoverage(costRangeRule);
+  }
   fillMinRules(requiredRules);
-  // 2. Fill Preferred minimums in randomized order
+  // 2. Fill Preferred minimums & Preferred cost coverage in randomized order
+  if (costRangeRule?.enabled && costRangeRule.priority === 'preferred') {
+    fillCostCoverage(costRangeRule);
+  }
   fillMinRules(preferredRules);
 
-  // 3. Fill remaining slots uniformly at random, respecting hard caps (and soft caps if possible)
+  // 3. Fill remaining slots uniformly at random, respecting hard caps (and soft caps/range if possible)
   const softCapRules = preferredRules.filter((r) => r.comparator === 'none' || r.comparator === 'atMost');
   while (chosen.length < KINGDOM_SIZE) {
     const strictCandidates = shuffledPool.filter(
       (c) =>
         !chosenIds.has(c.id) &&
         !violatesHardCap(chosen, c, requiredRules) &&
-        !violatesHardCap(chosen, c, softCapRules),
+        !violatesHardCap(chosen, c, softCapRules) &&
+        (!preferOnlyRange ||
+          !costRangeRule ||
+          cardInPureCoinRange(c, costRangeRule.minCoins, costRangeRule.maxCoins)),
     );
     const hardOnlyCandidates =
       strictCandidates.length > 0
@@ -153,7 +199,7 @@ function buildGuidedCandidate(
 
   // 4. Randomized local 1-swap repair pass (helps resolve Reaction-if-Attack or multi-tag tightness)
   const lockedCount = lockedCards.length;
-  let currentScore = scoreCandidate(chosen, activeRules);
+  let currentScore = scoreCandidate(chosen, activeRules, costRangeRule);
   if (currentScore.hardViolations > 0 || currentScore.softViolations > 0) {
     const maxSwaps = 24;
     for (let step = 0; step < maxSwaps; step++) {
@@ -162,7 +208,7 @@ function buildGuidedCandidate(
 
       const slotIdx = lockedCount + Math.floor(rng() * (chosen.length - lockedCount));
       const alternatives = shuffle(
-        unlockedPool.filter((c) => !chosenIds.has(c.id)),
+        effectivePool.filter((c) => !chosenIds.has(c.id)),
         rng,
       ).slice(0, 25);
 
@@ -170,7 +216,7 @@ function buildGuidedCandidate(
       for (const alt of alternatives) {
         const trial = [...chosen];
         trial[slotIdx] = alt;
-        const trialScore = scoreCandidate(trial, activeRules);
+        const trialScore = scoreCandidate(trial, activeRules, costRangeRule);
         const isBetter =
           trialScore.hardViolations < currentScore.hardViolations ||
           (trialScore.hardViolations === currentScore.hardViolations &&
@@ -205,13 +251,26 @@ export function generateKingdom(options: GenerateKingdomOptions): GenerateKingdo
   const bannedSet = new Set(houseRules.bannedCardIds);
   const eligible = getEligibleCardsForExpansionSet(expansionSet).filter((c) => !bannedSet.has(c.id));
 
-  const preflight = preflightValidateRules(eligible, lockedCards, houseRules.balanceRules, KINGDOM_SIZE);
+  const costRangeRule = houseRules.costRangeRule;
+  const preflight = preflightValidateRules(
+    eligible,
+    lockedCards,
+    houseRules.balanceRules,
+    KINGDOM_SIZE,
+    costRangeRule,
+  );
   if (!preflight.ok) {
     return { ok: false, conflicts: preflight.conflicts };
   }
 
   const lockedIds = new Set(lockedCards.map((c) => c.id));
   const unlockedPool = eligible.filter((c) => !lockedIds.has(c.id));
+  const stage1Pool =
+    costRangeRule?.enabled &&
+    costRangeRule.priority === 'required' &&
+    (costRangeRule.mode === 'only' || costRangeRule.mode === 'coverAndOnly')
+      ? unlockedPool.filter((c) => cardInPureCoinRange(c, costRangeRule.minCoins, costRangeRule.maxCoins))
+      : unlockedPool;
   const slotsNeeded = KINGDOM_SIZE - lockedCards.length;
 
   let bestHardZeroCandidates: CandidateScore[] = [];
@@ -219,8 +278,8 @@ export function generateKingdom(options: GenerateKingdomOptions): GenerateKingdo
 
   // Stage 1: Fast pure uniform sampling (mathematically uniform randomness whenever it hits!)
   for (let i = 0; i < UNIFORM_SAMPLE_ATTEMPTS; i++) {
-    const draw = [...lockedCards, ...sampleUnique(unlockedPool, slotsNeeded, rng)];
-    const scored = scoreCandidate(draw, houseRules.balanceRules);
+    const draw = [...lockedCards, ...sampleUnique(stage1Pool, slotsNeeded, rng)];
+    const scored = scoreCandidate(draw, houseRules.balanceRules, costRangeRule);
     if (scored.hardViolations === 0) {
       if (scored.softViolations === 0) {
         // Immediate unbiased match!
@@ -240,8 +299,14 @@ export function generateKingdom(options: GenerateKingdomOptions): GenerateKingdo
   // Stage 2: Randomized guided search when pure sampling didn't hit a perfect Hard+Soft match
   if (bestHardZeroCandidates.length === 0 || bestSoftViolations > 0) {
     for (let i = 0; i < GUIDED_SEARCH_ATTEMPTS; i++) {
-      const candidate = buildGuidedCandidate(unlockedPool, lockedCards, houseRules.balanceRules, rng);
-      const scored = scoreCandidate(candidate, houseRules.balanceRules);
+      const candidate = buildGuidedCandidate(
+        unlockedPool,
+        lockedCards,
+        houseRules.balanceRules,
+        rng,
+        costRangeRule,
+      );
+      const scored = scoreCandidate(candidate, houseRules.balanceRules, costRangeRule);
       if (scored.hardViolations === 0) {
         if (scored.softViolations < bestSoftViolations) {
           bestSoftViolations = scored.softViolations;
@@ -268,7 +333,11 @@ export function generateKingdom(options: GenerateKingdomOptions): GenerateKingdo
 
   // Pick uniformly among the best-scoring valid candidates
   const winner = pickRandom(bestHardZeroCandidates, rng)!;
-  const { evaluations, softViolations } = evaluateBalanceRules(winner.cards, houseRules.balanceRules);
+  const { evaluations, softViolations } = evaluateBalanceRules(
+    winner.cards,
+    houseRules.balanceRules,
+    costRangeRule,
+  );
   const relaxedSoftRules = softViolations.map((s) => s.label);
 
   const kingdom = resolveOfficialSetup({
@@ -333,7 +402,7 @@ export function swapSingleCard(options: SwapCardOptions): SwapCardResult {
   for (const candidate of candidates) {
     const trialCards = [...currentKingdom.cards];
     trialCards[slotIndex] = candidate;
-    const scored = scoreCandidate(trialCards, houseRules.balanceRules);
+    const scored = scoreCandidate(trialCards, houseRules.balanceRules, houseRules.costRangeRule);
 
     if (
       scored.hardViolations < bestHard ||
@@ -347,7 +416,11 @@ export function swapSingleCard(options: SwapCardOptions): SwapCardResult {
     }
   }
 
-  const currentHardCount = evaluateBalanceRules(currentKingdom.cards, houseRules.balanceRules).hardViolations.length;
+  const currentHardCount = evaluateBalanceRules(
+    currentKingdom.cards,
+    houseRules.balanceRules,
+    houseRules.costRangeRule,
+  ).hardViolations.length;
   if (currentHardCount === 0 && bestHard > 0) {
     return {
       ok: false,
@@ -356,7 +429,11 @@ export function swapSingleCard(options: SwapCardOptions): SwapCardResult {
   }
 
   const picked = pickRandom(bestTier, rng)!;
-  const { evaluations, softViolations } = evaluateBalanceRules(picked.cards, houseRules.balanceRules);
+  const { evaluations, softViolations } = evaluateBalanceRules(
+    picked.cards,
+    houseRules.balanceRules,
+    houseRules.costRangeRule,
+  );
 
   const nextKingdom = resolveOfficialSetup({
     cards: picked.cards,
@@ -404,7 +481,11 @@ export function replaceCardManually(options: ManualReplaceOptions): GeneratedKin
   const nextCards = [...currentKingdom.cards];
   nextCards[slotIndex] = replacementCard;
 
-  const { evaluations, softViolations } = evaluateBalanceRules(nextCards, houseRules.balanceRules);
+  const { evaluations, softViolations } = evaluateBalanceRules(
+    nextCards,
+    houseRules.balanceRules,
+    houseRules.costRangeRule,
+  );
 
   return resolveOfficialSetup({
     cards: nextCards,
@@ -442,7 +523,11 @@ export function previewManualReplacement(
 
   const trial = [...currentKingdom.cards];
   trial[slotIndex] = candidate;
-  const { hardViolations } = evaluateBalanceRules(trial, houseRules.balanceRules);
+  const { hardViolations } = evaluateBalanceRules(
+    trial,
+    houseRules.balanceRules,
+    houseRules.costRangeRule,
+  );
   return {
     keepsRequiredRules: hardViolations.length === 0,
     brokenRequiredLabels: hardViolations.map((v) => v.label),

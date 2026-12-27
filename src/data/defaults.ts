@@ -1,5 +1,16 @@
-import type { BalanceRule, ExpansionSetPreset, HouseRulesPreset } from '../types/dominion';
+import type { BalanceRule, CostRangeRule, ExpansionSetPreset, HouseRulesPreset } from '../types/dominion';
 import { EXPANSIONS } from './expansions';
+
+export function createDefaultCostRangeRule(overrides?: Partial<CostRangeRule>): CostRangeRule {
+  return {
+    enabled: false,
+    mode: 'cover',
+    minCoins: 2,
+    maxCoins: 5,
+    priority: 'preferred',
+    ...(overrides ?? {}),
+  };
+}
 
 export function createDefaultBalanceRules(overrides?: Partial<Record<BalanceRule['metric'], Partial<BalanceRule>>>): BalanceRule[] {
   const base: BalanceRule[] = [
@@ -38,6 +49,7 @@ export const DEFAULT_HOUSE_RULES: HouseRulesPreset[] = [
     id: 'rules-balanced',
     name: 'Balanced Default',
     balanceRules: createDefaultBalanceRules(),
+    costRangeRule: createDefaultCostRangeRule(),
     bannedCardIds: [],
     colonyRule: 'official',
     sheltersRule: 'official',
@@ -50,6 +62,7 @@ export const DEFAULT_HOUSE_RULES: HouseRulesPreset[] = [
       village: { priority: 'required' },
       trashing: { priority: 'required' },
     }),
+    costRangeRule: createDefaultCostRangeRule(),
     bannedCardIds: [],
     colonyRule: 'always',
     sheltersRule: 'official',
@@ -62,6 +75,7 @@ export const DEFAULT_HOUSE_RULES: HouseRulesPreset[] = [
       attack: { enabled: true, comparator: 'none', count: 0, priority: 'required' },
       reactionIfAttack: { enabled: false },
     }),
+    costRangeRule: createDefaultCostRangeRule(),
     bannedCardIds: [],
     colonyRule: 'official',
     sheltersRule: 'official',

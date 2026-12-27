@@ -1,4 +1,4 @@
-import { DEFAULT_EXPANSION_SETS, DEFAULT_HOUSE_RULES } from '../data/defaults';
+import { DEFAULT_EXPANSION_SETS, DEFAULT_HOUSE_RULES, createDefaultCostRangeRule } from '../data/defaults';
 import { finalizeName, sanitizeNotes } from '../utils/validation';
 import type {
   AppBackupPayload,
@@ -48,7 +48,10 @@ export function loadAppState(storage?: Storage): PersistedAppState {
         : defaults.expansionSets;
     const houseRules =
       Array.isArray(parsed.houseRules) && parsed.houseRules.length > 0
-        ? parsed.houseRules
+        ? parsed.houseRules.map((r) => ({
+            ...r,
+            costRangeRule: r.costRangeRule ?? createDefaultCostRangeRule(),
+          }))
         : defaults.houseRules;
     const savedKingdoms = Array.isArray(parsed.savedKingdoms) ? parsed.savedKingdoms : [];
 
@@ -125,6 +128,7 @@ export function parseBackupJson(rawText: string): ParseBackupResult {
         houseRules: parsed.houseRules.map((r, idx) => ({
           ...r,
           name: finalizeName(typeof r?.name === 'string' ? r.name : '', `House Rules ${idx + 1}`),
+          costRangeRule: r?.costRangeRule ?? createDefaultCostRangeRule(),
         })),
         savedKingdoms: parsed.savedKingdoms.map((k, idx) => ({
           ...k,

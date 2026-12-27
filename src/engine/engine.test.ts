@@ -188,6 +188,68 @@ describe('Constraint Solver & Rule Validation', () => {
     }
     expect(res.kingdom.cards.length).toBe(10);
   });
+
+  it('enforces Cost Range rules (cover, only, coverAndOnly) using pure Coin costs only', () => {
+    // 1. Cover 2-5 Coins
+    const coverRules: HouseRulesPreset = {
+      ...DEFAULT_HOUSE_RULES[0],
+      costRangeRule: { enabled: true, mode: 'cover', minCoins: 2, maxCoins: 5, priority: 'required' },
+    };
+    const coverRes = generateKingdom({
+      expansionSet: ALL_2E,
+      houseRules: coverRules,
+      rng: makeSeededRng(501),
+    });
+    expect(coverRes.ok).toBe(true);
+    if (coverRes.ok) {
+      for (const cost of [2, 3, 4, 5]) {
+        expect(
+          coverRes.kingdom.cards.some(
+            (c) => (c.cost.potions ?? 0) === 0 && (c.cost.debt ?? 0) === 0 && c.cost.coins === cost,
+          ),
+        ).toBe(true);
+      }
+    }
+
+    // 2. Only 4-8 Coins (all expensive, no Potions or Debt)
+    const onlyRules: HouseRulesPreset = {
+      ...DEFAULT_HOUSE_RULES[0],
+      balanceRules: createDefaultBalanceRules({
+        village: { enabled: false },
+        trashing: { enabled: false },
+        plusBuy: { enabled: false },
+        draw: { enabled: false },
+        attack: { enabled: false },
+        reactionIfAttack: { enabled: false },
+      }),
+      costRangeRule: { enabled: true, mode: 'only', minCoins: 4, maxCoins: 8, priority: 'required' },
+    };
+    const onlyRes = generateKingdom({
+      expansionSet: ALL_2E,
+      houseRules: onlyRules,
+      rng: makeSeededRng(502),
+    });
+    expect(onlyRes.ok).toBe(true);
+    if (onlyRes.ok) {
+      for (const card of onlyRes.kingdom.cards) {
+        expect(card.cost.potions ?? 0).toBe(0);
+        expect(card.cost.debt ?? 0).toBe(0);
+        expect(card.cost.coins).toBeGreaterThanOrEqual(4);
+        expect(card.cost.coins).toBeLessThanOrEqual(8);
+      }
+    }
+
+    // 3. Conflict detection when locking a 2-Coin card under Required "Only 4-8 Coins"
+    const conflictRes = generateKingdom({
+      expansionSet: ALL_2E,
+      houseRules: onlyRules,
+      lockedCards: [CARD_BY_ID['chapel']],
+    });
+    expect(conflictRes.ok).toBe(false);
+    if (!conflictRes.ok) {
+      expect(conflictRes.conflicts.some((c) => c.includes('Only 4–8 Coins'))).toBe(true);
+    }
+  });
 });
 
 describe('Official Dominion Setup Engine', () => {

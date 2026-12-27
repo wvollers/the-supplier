@@ -185,10 +185,21 @@ export interface LandscapeSettings {
   count: 0 | 1 | 2;
 }
 
+export type CostRangeMode = 'cover' | 'only' | 'coverAndOnly';
+
+export interface CostRangeRule {
+  enabled: boolean;
+  mode: CostRangeMode;
+  minCoins: number;
+  maxCoins: number;
+  priority: RulePriority;
+}
+
 export interface HouseRulesPreset {
   id: string;
   name: string;
   balanceRules: BalanceRule[];
+  costRangeRule?: CostRangeRule;
   bannedCardIds: string[];
   colonyRule: TriStateSetupRule;
   sheltersRule: TriStateSetupRule;
@@ -197,7 +208,7 @@ export interface HouseRulesPreset {
 
 export interface RuleEvaluationItem {
   ruleId: string;
-  metric: BalanceMetric;
+  metric: BalanceMetric | 'costRange';
   label: string;
   priority: RulePriority;
   satisfied: boolean;

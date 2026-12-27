@@ -21,6 +21,10 @@ interface ManualPickModalProps {
   onClose: () => void;
 }
 
+type CoinBucket = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7+';
+
+const COIN_BUCKETS: CoinBucket[] = ['0', '1', '2', '3', '4', '5', '6', '7+'];
+
 const ALL_FILTER_TAGS: MechanicTag[] = [
   'village',
   'trashing',
@@ -47,6 +51,11 @@ const TAG_SYNONYMS: Record<MechanicTag, string[]> = {
   sifter: ['sift', 'sifter', 'sifters'],
 };
 
+function matchesCoinBucket(coins: number, bucket: CoinBucket): boolean {
+  if (bucket === '7+') return coins >= 7;
+  return coins === Number(bucket);
+}
+
 export function ManualPickModal({
   kingdom,
   cardIdToReplace,
@@ -56,6 +65,9 @@ export function ManualPickModal({
   onClose,
 }: ManualPickModalProps) {
   const [query, setQuery] = useState('');
+  const [selectedCoins, setSelectedCoins] = useState<CoinBucket[]>([]);
+  const [requirePotion, setRequirePotion] = useState(false);
+  const [requireDebt, setRequireDebt] = useState(false);
   const [selectedTags, setSelectedTags] = useState<MechanicTag[]>([]);
   const [onlyValid, setOnlyValid] = useState(false);
 
@@ -63,20 +75,64 @@ export function ManualPickModal({
   const currentIds = useMemo(() => new Set(kingdom.cards.map((c) => c.id)), [kingdom.cards]);
   const bannedIds = useMemo(() => new Set(houseRules.bannedCardIds), [houseRules.bannedCardIds]);
 
+  const eligiblePool = useMemo(
+    () => getEligibleCardsForExpansionSet(expansionSet).filter((c) => !currentIds.has(c.id)),
+    [expansionSet, currentIds],
+  );
+
+  const availableCoinBuckets = useMemo(
+    () =>
+      COIN_BUCKETS.filter((bucket) =>
+        eligiblePool.some((c) => matchesCoinBucket(c.cost.coins, bucket)),
+      ),
+    [eligiblePool],
+  );
+  const hasPotionCards = useMemo(
+    () => eligiblePool.some((c) => (c.cost.potions ?? 0) > 0),
+    [eligiblePool],
+  );
+  const hasDebtCards = useMemo(
+    () => eligiblePool.some((c) => (c.cost.debt ?? 0) > 0),
+    [eligiblePool],
+  );
+
+  const toggleCoinBucket = (bucket: CoinBucket) => {
+    setSelectedCoins((prev) =>
+      prev.includes(bucket) ? prev.filter((b) => b !== bucket) : [...prev, bucket],
+    );
+  };
+
   const toggleTag = (tag: MechanicTag) => {
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
   };
 
+  const hasCostFilter = selectedCoins.length > 0 || requirePotion || requireDebt;
+
+  const clearCostFilters = () => {
+    setSelectedCoins([]);
+    setRequirePotion(false);
+    setRequireDebt(false);
+  };
+
   const candidates = useMemo(() => {
-    const eligible = getEligibleCardsForExpansionSet(expansionSet).filter(
-      (c) => !currentIds.has(c.id),
-    );
     const q = query.trim().toLowerCase();
 
-    return eligible
+    return eligiblePool
       .filter((c) => {
+        if (
+          selectedCoins.length > 0 &&
+          !selectedCoins.some((bucket) => matchesCoinBucket(c.cost.coins, bucket))
+        ) {
+          return false;
+        }
+        if (requirePotion && (c.cost.potions ?? 0) <= 0) {
+          return false;
+        }
+        if (requireDebt && (c.cost.debt ?? 0) <= 0) {
+          return false;
+        }
         if (selectedTags.length > 0 && !selectedTags.every((t) => c.tags.includes(t))) {
           return false;
         }
@@ -107,9 +163,11 @@ export function ManualPickModal({
         return a.card.name.localeCompare(b.card.name);
       });
   }, [
-    expansionSet,
-    currentIds,
+    eligiblePool,
     query,
+    selectedCoins,
+    requirePotion,
+    requireDebt,
     selectedTags,
     bannedIds,
     kingdom,
@@ -133,7 +191,7 @@ export function ManualPickModal({
               Replace {currentCard?.name ?? 'Card'}
             </h2>
             <p className="text-xs text-[var(--felt-text-muted)]">
-              Search or filter by mechanic tags across {expansionSet.name}. Cards breaking a Required rule are flagged.
+              Filter by cost, mechanic tags, or search across {expansionSet.name} ({candidates.length} matching).
             </p>
           </div>
           <button
@@ -146,7 +204,7 @@ export function ManualPickModal({
           </button>
         </div>
 
-        {/* Search & Tag Filter Controls */}
+        {/* Search, Cost & Tag Filter Controls */}
         <div className="px-5 py-3 border-b border-white/10 bg-[#0d223e] space-y-2.5">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[200px]">
@@ -171,8 +229,88 @@ export function ManualPickModal({
             </label>
           </div>
 
+          {/* Cost Filter Row */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--felt-text-muted)] mr-1">
+              Cost:
+            </span>
+            {availableCoinBuckets.map((bucket) => {
+              const active = selectedCoins.includes(bucket);
+              return (
+                <button
+                  key={bucket}
+                  type="button"
+                  onClick={() => toggleCoinBucket(bucket)}
+                  title={`Filter to ${bucket} Coin${bucket === '1' ? '' : 's'}`}
+                  className={`h-7 min-w-7 px-2 rounded-full border text-xs font-bold transition cursor-pointer ${
+                    active
+                      ? 'border-[#f7da92] text-[#2c1d03] shadow-sm scale-105'
+                      : 'border-white/18 bg-white/6 text-[var(--felt-text-muted)] hover:bg-white/14 hover:text-white'
+                  }`}
+                  style={
+                    active
+                      ? {
+                          background:
+                            'radial-gradient(circle at 32% 28%, #fff1b5 0%, #efc24c 55%, #c68e1c 100%)',
+                        }
+                      : undefined
+                  }
+                >
+                  {bucket}
+                </button>
+              );
+            })}
+
+            {(hasPotionCards || hasDebtCards) && (
+              <span className="mx-1 h-4 w-px bg-white/15" aria-hidden="true" />
+            )}
+
+            {hasPotionCards && (
+              <button
+                type="button"
+                onClick={() => setRequirePotion((prev) => !prev)}
+                title="Must include Potion in cost"
+                className={`h-7 px-2.5 rounded-full border text-xs font-bold transition cursor-pointer ${
+                  requirePotion
+                    ? 'border-indigo-300 bg-indigo-600 text-white shadow-sm'
+                    : 'border-white/18 bg-white/6 text-indigo-200 hover:bg-indigo-500/20'
+                }`}
+              >
+                Potion
+              </button>
+            )}
+
+            {hasDebtCards && (
+              <button
+                type="button"
+                onClick={() => setRequireDebt((prev) => !prev)}
+                title="Must include Debt in cost"
+                className={`h-7 px-2.5 rounded-md border text-xs font-bold transition cursor-pointer ${
+                  requireDebt
+                    ? 'border-amber-300 bg-[#b3471d] text-amber-50 shadow-sm'
+                    : 'border-white/18 bg-white/6 text-amber-200 hover:bg-[#b3471d]/25'
+                }`}
+              >
+                Debt
+              </button>
+            )}
+
+            {hasCostFilter && (
+              <button
+                type="button"
+                onClick={clearCostFilters}
+                className="ml-1 text-[11px] font-semibold text-[var(--felt-gold-bright)] hover:underline cursor-pointer"
+              >
+                Clear cost
+              </button>
+            )}
+          </div>
+
           {/* Clickable Mechanic Tag Filter Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--felt-text-muted)] mr-1">
+              Tags:
+            </span>
             {ALL_FILTER_TAGS.map((tag) => {
               const active = selectedTags.includes(tag);
               return (

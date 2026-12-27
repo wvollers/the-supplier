@@ -1,6 +1,7 @@
 import type {
   BalanceMetric,
   BalanceRule,
+  CostRangeRule,
   KingdomCard,
   MechanicTag,
   RuleEvaluationItem,
@@ -93,9 +94,71 @@ export function evaluateSingleRule(cards: readonly KingdomCard[], rule: BalanceR
   };
 }
 
+export function isPureCoinCard(card: KingdomCard): boolean {
+  return (card.cost.potions ?? 0) === 0 && (card.cost.debt ?? 0) === 0;
+}
+
+export function cardMatchesPureCoinCost(card: KingdomCard, coins: number): boolean {
+  return isPureCoinCard(card) && card.cost.coins === coins;
+}
+
+export function cardInPureCoinRange(card: KingdomCard, minCoins: number, maxCoins: number): boolean {
+  return isPureCoinCard(card) && card.cost.coins >= minCoins && card.cost.coins <= maxCoins;
+}
+
+export function formatCostRangeLabel(rule: CostRangeRule): string {
+  const range =
+    rule.minCoins === rule.maxCoins
+      ? `${rule.minCoins} Coins`
+      : `${rule.minCoins}–${rule.maxCoins} Coins`;
+  if (rule.mode === 'cover') return `Cover ${range}`;
+  if (rule.mode === 'only') return `Only ${range}`;
+  return `Cover & stay in ${range}`;
+}
+
+export function evaluateCostRangeRule(
+  cards: readonly KingdomCard[],
+  rule: CostRangeRule,
+): RuleEvaluationItem {
+  const missingCosts: number[] = [];
+  for (let c = rule.minCoins; c <= rule.maxCoins; c++) {
+    if (!cards.some((card) => cardMatchesPureCoinCost(card, c))) {
+      missingCosts.push(c);
+    }
+  }
+  const outOfRangeCount = cards.filter(
+    (card) => !cardInPureCoinRange(card, rule.minCoins, rule.maxCoins),
+  ).length;
+
+  const needsCover = rule.mode === 'cover' || rule.mode === 'coverAndOnly';
+  const needsOnly = rule.mode === 'only' || rule.mode === 'coverAndOnly';
+
+  const satisfied =
+    (!needsCover || missingCosts.length === 0) && (!needsOnly || outOfRangeCount === 0);
+
+  const details: string[] = [];
+  if (needsCover && missingCosts.length > 0) {
+    details.push(`missing ${missingCosts.join(', ')}`);
+  }
+  if (needsOnly && outOfRangeCount > 0) {
+    details.push(`${outOfRangeCount} outside range`);
+  }
+
+  return {
+    ruleId: 'rule-costRange',
+    metric: 'costRange',
+    label: formatCostRangeLabel(rule),
+    priority: rule.priority,
+    satisfied,
+    actualCount: cards.length - outOfRangeCount,
+    summary: satisfied ? 'Cost range satisfied' : details.join('; '),
+  };
+}
+
 export function evaluateBalanceRules(
   cards: readonly KingdomCard[],
   rules: readonly BalanceRule[],
+  costRangeRule?: CostRangeRule,
 ): {
   evaluations: RuleEvaluationItem[];
   hardViolations: RuleEvaluationItem[];
@@ -103,6 +166,9 @@ export function evaluateBalanceRules(
 } {
   const activeRules = rules.filter((r) => r.enabled);
   const evaluations = activeRules.map((rule) => evaluateSingleRule(cards, rule));
+  if (costRangeRule?.enabled) {
+    evaluations.push(evaluateCostRangeRule(cards, costRangeRule));
+  }
   const hardViolations = evaluations.filter((e) => e.priority === 'required' && !e.satisfied);
   const softViolations = evaluations.filter((e) => e.priority === 'preferred' && !e.satisfied);
   return { evaluations, hardViolations, softViolations };
@@ -122,6 +188,7 @@ export function preflightValidateRules(
   lockedCards: readonly KingdomCard[],
   rules: readonly BalanceRule[],
   kingdomSize = 10,
+  costRangeRule?: CostRangeRule,
 ): PreflightResult {
   const conflicts: string[] = [];
 
@@ -168,17 +235,65 @@ export function preflightValidateRules(
   }
 
   // Filter pool to cards allowed under hard zero / saturated cap rules
+  const requireOnlyCostRange =
+    costRangeRule?.enabled &&
+    costRangeRule.priority === 'required' &&
+    (costRangeRule.mode === 'only' || costRangeRule.mode === 'coverAndOnly');
+
+  if (requireOnlyCostRange && costRangeRule) {
+    const outOfRangeLocked = lockedCards.filter(
+      (c) => !cardInPureCoinRange(c, costRangeRule.minCoins, costRangeRule.maxCoins),
+    );
+    if (outOfRangeLocked.length > 0) {
+      conflicts.push(
+        `Required rule "${formatCostRangeLabel(costRangeRule)}" conflicts with locked card${outOfRangeLocked.length === 1 ? '' : 's'} outside that Coin range (${outOfRangeLocked.map((c) => c.name).join(', ')}).`,
+      );
+    }
+  }
+
   const allowedPool = unlockedPool.filter((card) => {
     for (const metric of hardZeroMetrics) {
       if (cardMatchesMetric(card, metric)) return false;
+    }
+    if (requireOnlyCostRange && costRangeRule) {
+      if (!cardInPureCoinRange(card, costRangeRule.minCoins, costRangeRule.maxCoins)) {
+        return false;
+      }
     }
     return true;
   });
 
   if (allowedPool.length < slotsNeeded) {
     conflicts.push(
-      `Only ${allowedPool.length} unlocked card${allowedPool.length === 1 ? '' : 's'} remain after applying Required exclusion/cap rules — need ${slotsNeeded} more cards.`,
+      `Only ${allowedPool.length} unlocked card${allowedPool.length === 1 ? '' : 's'} remain after applying Required exclusion/cap/cost-range rules — need ${slotsNeeded} more cards.`,
     );
+  }
+
+  // Check Required Cost Range coverage (at least 1 pure-Coin card for each cost in min..max)
+  if (
+    costRangeRule?.enabled &&
+    costRangeRule.priority === 'required' &&
+    (costRangeRule.mode === 'cover' || costRangeRule.mode === 'coverAndOnly')
+  ) {
+    const uncoveredCosts: number[] = [];
+    const impossibleCosts: number[] = [];
+    for (let c = costRangeRule.minCoins; c <= costRangeRule.maxCoins; c++) {
+      if (lockedCards.some((card) => cardMatchesPureCoinCost(card, c))) continue;
+      uncoveredCosts.push(c);
+      if (!allowedPool.some((card) => cardMatchesPureCoinCost(card, c))) {
+        impossibleCosts.push(c);
+      }
+    }
+    if (impossibleCosts.length > 0) {
+      conflicts.push(
+        `Required rule "${formatCostRangeLabel(costRangeRule)}" cannot be met: no eligible pure-Coin card costs ${impossibleCosts.join(', ')} Coin(s) in your active Expansion Set (after bans & caps).`,
+      );
+    }
+    if (uncoveredCosts.length > slotsNeeded) {
+      conflicts.push(
+        `Required rule "${formatCostRangeLabel(costRangeRule)}" needs ${uncoveredCosts.length} uncovered costs (${uncoveredCosts.join(', ')}), but only ${slotsNeeded} unlocked slot${slotsNeeded === 1 ? '' : 's'} remain.`,
+      );
+    }
   }
 
   // Check contradictions between atLeast and atMost/none on the same metric

@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Ban, Check, Copy, Minus, Plus, Search, Sliders, Trash2, X } from 'lucide-react';
 import { ALL_CARDS, CARD_BY_ID } from '../data/catalog';
-import { createDefaultBalanceRules } from '../data/defaults';
+import { createDefaultBalanceRules, createDefaultCostRangeRule } from '../data/defaults';
 import { METRIC_LABELS } from '../engine/rules';
 import { generateId } from '../storage/persistence';
 import { MAX_NAME_LENGTH, finalizeName, sanitizeSingleLineInput } from '../utils/validation';
 import type {
   BalanceComparator,
   BalanceRule,
+  CostRangeMode,
+  CostRangeRule,
   HouseRulesPreset,
   RulePriority,
   TriStateSetupRule,
@@ -25,6 +27,14 @@ const TRI_STATE_OPTIONS: Array<{ value: TriStateSetupRule; label: string }> = [
   { value: 'always', label: 'Always' },
   { value: 'never', label: 'Never' },
 ];
+
+const COST_RANGE_MODES: Array<{ value: CostRangeMode; label: string }> = [
+  { value: 'cover', label: 'Cover each cost' },
+  { value: 'only', label: 'Only within range' },
+  { value: 'coverAndOnly', label: 'Cover & stay within' },
+];
+
+const COIN_RANGE_VALUES = [2, 3, 4, 5, 6, 7, 8] as const;
 
 export function HouseRulesView({
   houseRulesList,
@@ -49,6 +59,7 @@ export function HouseRulesView({
       id: generateId('rules'),
       name: `Custom Rules (${houseRulesList.length + 1})`,
       balanceRules: createDefaultBalanceRules(),
+      costRangeRule: createDefaultCostRangeRule(),
       bannedCardIds: [],
       colonyRule: 'official',
       sheltersRule: 'official',
@@ -64,6 +75,7 @@ export function HouseRulesView({
       id: generateId('rules'),
       name: `${selected.name} (Copy)`,
       balanceRules: selected.balanceRules.map((r) => ({ ...r })),
+      costRangeRule: selected.costRangeRule ? { ...selected.costRangeRule } : createDefaultCostRangeRule(),
       bannedCardIds: [...selected.bannedCardIds],
       landscapeSettings: { ...selected.landscapeSettings },
     };
@@ -86,6 +98,20 @@ export function HouseRulesView({
       ...preset,
       balanceRules: preset.balanceRules.map((r) => (r.id === ruleId ? { ...r, ...patch } : r)),
     }));
+  };
+
+  const activeCostRange: CostRangeRule = selected.costRangeRule ?? createDefaultCostRangeRule();
+
+  const updateCostRange = (patch: Partial<CostRangeRule>) => {
+    updateSelected((preset) => {
+      const curr = preset.costRangeRule ?? createDefaultCostRangeRule();
+      const next = { ...curr, ...patch };
+      if (next.minCoins > next.maxCoins) {
+        if (patch.minCoins !== undefined) next.maxCoins = next.minCoins;
+        else next.minCoins = next.maxCoins;
+      }
+      return { ...preset, costRangeRule: next };
+    });
   };
 
   const toggleBanCard = (cardId: string) => {
@@ -337,6 +363,113 @@ export function HouseRulesView({
                   </div>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Cost Range / Distribution Rule */}
+          <div className="pt-3 border-t border-white/10 space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--felt-gold-bright)]">
+              Cost Range (Pure Coin Costs)
+            </h3>
+            <div
+              className={`rounded-xl border px-3.5 py-3 space-y-3 transition ${
+                activeCostRange.enabled
+                  ? 'border-white/15 bg-white/8'
+                  : 'border-white/8 bg-white/3 opacity-65'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={activeCostRange.enabled}
+                    onChange={(e) => updateCostRange({ enabled: e.target.checked })}
+                    className="w-4 h-4 rounded accent-[var(--felt-gold)]"
+                  />
+                  <span className="text-sm font-bold text-white">Enable Cost Range Rule</span>
+                </label>
+
+                <div className="inline-flex rounded-lg border border-white/15 bg-black/25 p-0.5 text-[11px]">
+                  {(['required', 'preferred'] as RulePriority[]).map((prio) => (
+                    <button
+                      key={prio}
+                      type="button"
+                      disabled={!activeCostRange.enabled}
+                      onClick={() => updateCostRange({ priority: prio })}
+                      className={`rounded-md px-2.5 py-1 font-bold transition cursor-pointer ${
+                        activeCostRange.priority === prio
+                          ? prio === 'required'
+                            ? 'bg-rose-500/80 text-white'
+                            : 'bg-[var(--felt-gold)] text-[#1f1503]'
+                          : 'text-[var(--felt-text-muted)] hover:text-white'
+                      }`}
+                    >
+                      {prio === 'required' ? 'Required' : 'Preferred'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="inline-flex flex-wrap rounded-xl border border-white/15 bg-black/25 p-1 text-xs gap-0.5">
+                  {COST_RANGE_MODES.map((m) => (
+                    <button
+                      key={m.value}
+                      type="button"
+                      disabled={!activeCostRange.enabled}
+                      onClick={() => updateCostRange({ mode: m.value })}
+                      className={`rounded-lg px-2.5 py-1.5 font-bold transition cursor-pointer ${
+                        activeCostRange.mode === m.value
+                          ? 'bg-[var(--felt-gold)] text-[#1f1503]'
+                          : 'text-[var(--felt-text-muted)] hover:text-white'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                  <label className="inline-flex items-center gap-1.5">
+                    <span className="text-[var(--felt-text-muted)]">From</span>
+                    <select
+                      disabled={!activeCostRange.enabled}
+                      value={activeCostRange.minCoins}
+                      onChange={(e) => updateCostRange({ minCoins: Number(e.target.value) })}
+                      className="rounded-lg border border-white/15 bg-[#0d2442] px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none"
+                    >
+                      {COIN_RANGE_VALUES.map((v) => (
+                        <option key={v} value={v}>
+                          {v} Coins
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <span className="text-[var(--felt-text-muted)]">to</span>
+                  <select
+                    disabled={!activeCostRange.enabled}
+                    value={activeCostRange.maxCoins}
+                    onChange={(e) => updateCostRange({ maxCoins: Number(e.target.value) })}
+                    className="rounded-lg border border-white/15 bg-[#0d2442] px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none"
+                    aria-label="Maximum Coin cost"
+                  >
+                    {COIN_RANGE_VALUES.map((v) => (
+                      <option key={v} value={v}>
+                        {v} Coins
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-[var(--felt-text-muted)]">
+                {activeCostRange.mode === 'cover' &&
+                  `Include at least one pure-Coin card at every cost from ${activeCostRange.minCoins} to ${activeCostRange.maxCoins} Coins (other costs, Potions, and Debt are still allowed).`}
+                {activeCostRange.mode === 'only' &&
+                  `All 10 Kingdom cards must have a pure Coin cost between ${activeCostRange.minCoins} and ${activeCostRange.maxCoins} Coins (no Potions or Debt).`}
+                {activeCostRange.mode === 'coverAndOnly' &&
+                  `Include at least one pure-Coin card at every cost from ${activeCostRange.minCoins} to ${activeCostRange.maxCoins} Coins, and no cards outside that range.`}
+              </p>
             </div>
           </div>
 
