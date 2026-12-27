@@ -116,6 +116,12 @@ export function ManualPickModal({
     setRequireDebt(false);
   };
 
+  const alreadyInSupplyMatches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return kingdom.cards.filter((c) => c.name.toLowerCase().includes(q));
+  }, [kingdom.cards, query]);
+
   const candidates = useMemo(() => {
     const q = query.trim().toLowerCase();
 
@@ -342,9 +348,20 @@ export function ManualPickModal({
 
         {/* Candidate List */}
         <div className="flex-1 overflow-y-auto p-4 space-y-2">
+          {alreadyInSupplyMatches.length > 0 && (
+            <div className="rounded-xl border border-[var(--felt-border)] bg-white/6 px-3.5 py-2 text-xs text-[var(--felt-gold-bright)]">
+              Already in the Supply:{' '}
+              <span className="font-bold">
+                {alreadyInSupplyMatches.map((c) => c.name).join(', ')}
+              </span>
+            </div>
+          )}
+
           {candidates.length === 0 ? (
             <p className="py-10 text-center text-sm text-[var(--felt-text-muted)]">
-              No matching cards found in {expansionSet.name}.
+              {alreadyInSupplyMatches.length > 0
+                ? 'All matching cards are already in the Supply.'
+                : `No matching cards found in ${expansionSet.name}.`}
             </p>
           ) : (
             candidates.map(({ card, isBanned, preview }) => {
