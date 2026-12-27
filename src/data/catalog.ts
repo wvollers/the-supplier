@@ -132,5 +132,5 @@ export function formatCost(cost?: CardCost): string {
 }
 
 export function getCostSortValue(cost: CardCost): number {
-  return cost.coins * 100 + (cost.potions ?? 0) * 150 + (cost.debt ?? 0) * 10;
+  return cost.coins * 1000 + (cost.potions ?? 0) * 100 + (cost.debt ?? 0);
 }

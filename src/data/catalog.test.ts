@@ -6,6 +6,7 @@ import {
   EXPANSIONS,
   NOCTURNE_BOONS,
   formatCost,
+  getCostSortValue,
   getEligibleCardsForExpansionSet,
   getEligibleLandscapesForExpansionSet,
 } from './catalog';
@@ -169,6 +170,14 @@ describe('Dominion Official Card & Landscape Catalog Integrity', () => {
     expect(formatCost({ coins: 0, debt: 8 })).toBe('8 Debt');
     expect(formatCost({ coins: 4, debt: 3 })).toBe('4 Coins + 3 Debt');
     expect(formatCost({ coins: 2, overpay: true })).toBe('2+ Coins');
+
+    // Cost sorting: Coin value primary, Potion/Debt break ties only
+    expect(getCostSortValue(CARD_BY_ID['cellar'].cost)).toBeLessThan(
+      getCostSortValue(CARD_BY_ID['apothecary'].cost),
+    );
+    expect(getCostSortValue(CARD_BY_ID['apothecary'].cost)).toBeLessThan(
+      getCostSortValue(CARD_BY_ID['lookout'].cost),
+    );
   });
 
   it('ships valid default presets with Official Rules as default Colony/Shelters setting', () => {
