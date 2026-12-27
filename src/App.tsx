@@ -311,7 +311,7 @@ export default function App() {
             {(
               [
                 ['table', 'Table', LayoutGrid, null],
-                ['expansions', 'Expansion Sets', Library, null],
+                ['expansions', 'Collections', Library, null],
                 ['rules', 'House Rules', Sliders, null],
                 ['saved', 'Saved', Bookmark, state.savedKingdoms.length || null],
               ] as const
@@ -368,7 +368,7 @@ export default function App() {
                     value={activeExpansionSet.id}
                     onChange={(e) => handleSelectExpansionSet(e.target.value)}
                     className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer"
-                    aria-label="Active Expansion Set"
+                    aria-label="Active Collection"
                   >
                     {state.expansionSets.map((set) => (
                       <option key={set.id} value={set.id} className="bg-[#0e2440] text-white">

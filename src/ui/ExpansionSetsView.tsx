@@ -54,7 +54,7 @@ export function ExpansionSetsView({
   const handleCreateNew = () => {
     const created: ExpansionSetPreset = {
       id: generateId('exp'),
-      name: `New Expansion Set (${expansionSets.length + 1})`,
+      name: `New Collection (${expansionSets.length + 1})`,
       enabledExpansions: ['base-2e'],
       enabledPromos: [],
     };
@@ -120,7 +120,7 @@ export function ExpansionSetsView({
             <div className="flex items-center gap-2">
               <Library className="w-4 h-4 text-[var(--felt-gold)]" />
               <h2 className="text-sm font-bold uppercase tracking-wider text-[var(--felt-gold-bright)]">
-                Expansion Sets
+                Collections
               </h2>
             </div>
             <button
@@ -129,7 +129,7 @@ export function ExpansionSetsView({
               className="inline-flex items-center gap-1 rounded-lg bg-[var(--felt-gold)] px-2.5 py-1.5 text-xs font-bold text-[#1f1503] hover:brightness-105 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
-              New Set
+              New Collection
             </button>
           </div>
           <p className="text-xs text-[var(--felt-text-muted)]">
@@ -178,7 +178,7 @@ export function ExpansionSetsView({
             <div className="flex-1 min-w-[200px]">
               <div className="flex items-center justify-between gap-2 mb-1">
                 <label className="block text-[11px] font-semibold uppercase tracking-wider text-[var(--felt-text-muted)]">
-                  Expansion Set Name
+                  Collection Name
                 </label>
                 <span className="text-[11px] font-medium text-emerald-300/90">
                   Changes saved automatically
@@ -194,7 +194,7 @@ export function ExpansionSetsView({
                 onBlur={(e) =>
                   updateSelected((p) => ({
                     ...p,
-                    name: finalizeName(e.target.value, 'Untitled Expansion Set'),
+                    name: finalizeName(e.target.value, 'Untitled Collection'),
                   }))
                 }
                 className="w-full rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-[var(--felt-gold)]"

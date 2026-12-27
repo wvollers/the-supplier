@@ -57,7 +57,7 @@ export function BackupModal({
     onImport(parsed.payload, importMode);
     setError(null);
     setSuccess(
-      `Imported ${parsed.payload.expansionSets.length} Expansion Set(s), ${parsed.payload.houseRules.length} House Rules preset(s), and ${parsed.payload.savedKingdoms.length} Saved Kingdom(s).`,
+      `Imported ${parsed.payload.expansionSets.length} Collection(s), ${parsed.payload.houseRules.length} House Rules preset(s), and ${parsed.payload.savedKingdoms.length} Saved Kingdom(s).`,
     );
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -76,7 +76,7 @@ export function BackupModal({
               Backup & Transfer (JSON)
             </h2>
             <p className="text-xs text-[var(--felt-text-muted)]">
-              Move your Expansion Sets, House Rules, and Saved Kingdoms between iPad, iPhone, and Mac.
+              Move your Collections, House Rules, and Saved Kingdoms between iPad, iPhone, and Mac.
             </p>
           </div>
           <button
@@ -94,7 +94,7 @@ export function BackupModal({
           <div className="rounded-xl border border-white/12 bg-white/5 p-4 space-y-2.5">
             <h3 className="text-sm font-bold text-white">Export Backup</h3>
             <p className="text-xs text-[var(--felt-text-muted)]">
-              Currently storing {expansionSets.length} Expansion Set{expansionSets.length === 1 ? '' : 's'},{' '}
+              Currently storing {expansionSets.length} Collection{expansionSets.length === 1 ? '' : 's'},{' '}
               {houseRules.length} House Rules preset{houseRules.length === 1 ? '' : 's'}, and{' '}
               {savedKingdoms.length} Saved Kingdom{savedKingdoms.length === 1 ? '' : 's'}.
             </p>
