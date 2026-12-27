@@ -354,11 +354,11 @@ export function SetupPanel({
               const key = `${item.kind}::${item.name}`;
               const isChecked = !!checkedItems[key];
               return (
-                <li key={key}>
+                <li key={key} className="flex">
                   <button
                     type="button"
                     onClick={() => toggleCheck(key)}
-                    className={`w-full text-left flex items-start gap-2.5 rounded-xl border px-3 py-2.5 transition cursor-pointer ${
+                    className={`w-full h-full text-left flex items-start gap-2.5 rounded-xl border px-3 py-2.5 transition cursor-pointer ${
                       isChecked
                         ? 'border-emerald-400/35 bg-emerald-950/30 opacity-65'
                         : 'border-white/12 bg-white/5 hover:bg-white/10'
