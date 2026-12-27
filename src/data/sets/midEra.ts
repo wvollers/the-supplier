@@ -157,7 +157,7 @@ export const DARK_AGES_CARDS: KingdomCard[] = [
     expansionLabel: 'Dark Ages',
     cost: { coins: 5, asterisk: true },
     types: ['Action', 'Attack', 'Knight'],
-    text: '10 unique Knights (Dame Anna, Dame Josephine, Dame Molly, Dame Natalie, Dame Sylvia, Sir Bailey, Sir Destry, Sir Martin, Sir Michael, Sir Vander).',
+    text: 'Others reveal top 2 cards, trash one costing 3–6 Coins (if a Knight, trash this too), and discard the rest — plus each Knight has a unique bonus effect.',
     tags: ['attack', 'trashing'],
     isSplitPile: true,
     splitCards: ['Dame Anna', 'Dame Josephine', 'Dame Molly', 'Dame Natalie', 'Dame Sylvia', 'Sir Bailey', 'Sir Destry', 'Sir Martin', 'Sir Michael', 'Sir Vander'],
