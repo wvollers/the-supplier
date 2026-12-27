@@ -4,7 +4,12 @@ import { DEFAULT_EXPANSION_SETS, DEFAULT_HOUSE_RULES, createDefaultBalanceRules 
 import type { ExpansionSetPreset, HouseRulesPreset } from '../types/dominion';
 import { formatKingdomAsText } from './formatText';
 import { countMetric } from './rules';
-import { resolveOfficialSetup, updateBaseCardOverrides } from './setup';
+import {
+  replaceDruidBoon,
+  resolveOfficialSetup,
+  swapLinkedCard,
+  updateBaseCardOverrides,
+} from './setup';
 import {
   generateKingdom,
   previewManualReplacement,
@@ -435,5 +440,63 @@ describe('Official Dominion Setup Engine', () => {
     });
     expect(overridden.cards.some((c) => c.id === 'witch')).toBe(true);
     expect(overridden.ruleEvaluations.some((e) => e.priority === 'required' && !e.satisfied)).toBe(true);
+  });
+
+  it('only includes Will-o\'-Wisp for Druid when The Swamp\'s Gift is active and supports swapping Boons & Linked Cards', () => {
+    const druidOnlyKingdom = resolveOfficialSetup({
+      cards: [
+        CARD_BY_ID['druid'],
+        CARD_BY_ID['young-witch'],
+        CARD_BY_ID['village'],
+        CARD_BY_ID['smithy'],
+        CARD_BY_ID['market'],
+        CARD_BY_ID['chapel'],
+        CARD_BY_ID['moat'],
+        CARD_BY_ID['cellar'],
+        CARD_BY_ID['workshop'],
+        CARD_BY_ID['militia'],
+      ],
+      expansionSet: ALL_2E,
+      houseRules: { ...DEFAULT_HOUSE_RULES[0], colonyRule: 'never', sheltersRule: 'never' },
+      ruleEvaluations: [],
+      relaxedSoftRules: [],
+      preserve: {
+        landscapes: [],
+        druidBoons: ["The Earth's Gift", "The Field's Gift", "The Wind's Gift"],
+      },
+      rng: makeSeededRng(707),
+    });
+
+    // Without The Swamp's Gift (and no other Fate card), no Will-o'-Wisp or shuffled Boons Deck!
+    expect(druidOnlyKingdom.setupChecklist.some((i) => i.name === "Will-o'-Wisp")).toBe(false);
+    expect(druidOnlyKingdom.setupChecklist.some((i) => i.name === 'Boons Deck')).toBe(false);
+    expect(druidOnlyKingdom.setupChecklist.some((i) => i.name === '3 Set-Aside Boons')).toBe(true);
+
+    // Selecting The Swamp's Gift immediately adds Will-o'-Wisp
+    const withSwamp = replaceDruidBoon(druidOnlyKingdom, 0, "The Swamp's Gift");
+    expect(withSwamp.druidBoons?.[0]).toBe("The Swamp's Gift");
+    expect(withSwamp.setupChecklist.some((i) => i.name === "Will-o'-Wisp")).toBe(true);
+
+    // Replacing The Swamp's Gift back out removes Will-o'-Wisp again
+    const withoutSwamp = replaceDruidBoon(withSwamp, 0, "The Sun's Gift");
+    expect(withoutSwamp.setupChecklist.some((i) => i.name === "Will-o'-Wisp")).toBe(false);
+
+    // Swapping Young Witch's Bane picks another valid 2-3 pure Coin card
+    const originalBaneId = druidOnlyKingdom.linkedCards.find((l) => l.kind === 'bane')!.card.id;
+    const swappedBane = swapLinkedCard(
+      druidOnlyKingdom,
+      'bane',
+      ALL_2E,
+      DEFAULT_HOUSE_RULES[0],
+      makeSeededRng(808),
+    );
+    expect(swappedBane.ok).toBe(true);
+    if (swappedBane.ok) {
+      expect(swappedBane.swappedIn.id).not.toBe(originalBaneId);
+      expect(swappedBane.swappedIn.cost.coins).toBeGreaterThanOrEqual(2);
+      expect(swappedBane.swappedIn.cost.coins).toBeLessThanOrEqual(3);
+      expect(swappedBane.swappedIn.cost.potions ?? 0).toBe(0);
+      expect(swappedBane.swappedIn.cost.debt ?? 0).toBe(0);
+    }
   });
 });

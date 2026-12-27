@@ -101,8 +101,8 @@ export function defineCard(spec: CardSpec): KingdomCard {
   if (spec.types.includes('Looter') && !setup.some((s) => s.name === 'Ruins')) {
     setup.push({ kind: 'supply-pile', name: 'Ruins', detail: 'Add Ruins pile to Supply' });
   }
-  if (spec.types.includes('Fate') && !setup.some((s) => s.name === 'Boons Deck')) {
-    setup.push({ kind: 'deck', name: 'Boons Deck', detail: 'Shuffle Boons deck + Will-o\'-Wisp pile' });
+  if (spec.types.includes('Fate') && spec.linkedSelection !== 'druid-boons' && !setup.some((s) => s.name === 'Boons Deck')) {
+    setup.push({ kind: 'deck', name: 'Boons Deck', detail: 'Shuffle the Boons deck' });
   }
   if (spec.types.includes('Doom') && !setup.some((s) => s.name === 'Hexes Deck')) {
     setup.push({ kind: 'deck', name: 'Hexes Deck', detail: 'Shuffle Hexes deck + States (Deluded/Envious, Miserable)' });

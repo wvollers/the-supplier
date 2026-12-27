@@ -17,7 +17,13 @@ import {
 } from 'lucide-react';
 import { getCostSortValue } from './data/catalog';
 import { countMetric } from './engine/rules';
-import { updateBaseCardOverrides } from './engine/setup';
+import {
+  replaceDruidBoon,
+  replaceLinkedCard,
+  swapDruidBoon,
+  swapLinkedCard,
+  updateBaseCardOverrides,
+} from './engine/setup';
 import { generateKingdom, replaceCardManually, swapSingleCard } from './engine/solver';
 import {
   applyBackup,
@@ -32,12 +38,14 @@ import type {
   HouseRulesPreset,
   KingdomCard,
   KingdomRating,
+  LinkedCardAssignment,
   SavedKingdom,
 } from './types/dominion';
 import { BackupModal } from './ui/BackupModal';
 import { ExpansionSetsView } from './ui/ExpansionSetsView';
 import { HouseRulesView } from './ui/HouseRulesView';
 import { KingdomCardTile } from './ui/KingdomCardTile';
+import { LinkedPickModal } from './ui/LinkedPickModal';
 import { ManualPickModal } from './ui/ManualPickModal';
 import { SaveKingdomModal } from './ui/SaveKingdomModal';
 import { SavedKingdomsView } from './ui/SavedKingdomsView';
@@ -54,6 +62,7 @@ export default function App() {
   const [sortMode, setSortMode] = useState<SortMode>('expansion');
   const [sortAsc, setSortAsc] = useState<boolean>(true);
   const [manualPickCardId, setManualPickCardId] = useState<string | null>(null);
+  const [linkedPickItem, setLinkedPickItem] = useState<LinkedCardAssignment | null>(null);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showBackupModal, setShowBackupModal] = useState(false);
 
@@ -207,6 +216,43 @@ export default function App() {
           })
         : null,
     }));
+  };
+
+  const handleSwapLinkedCard = (kind: LinkedCardAssignment['kind']) => {
+    if (!kingdom) return;
+    const res = swapLinkedCard(kingdom, kind, activeExpansionSet, activeHouseRules);
+    if (res.ok) {
+      setState((prev) => ({ ...prev, currentKingdom: res.kingdom }));
+      showToast(`Swapped linked card to ${res.swappedIn.name}`);
+    } else {
+      showToast(res.reason);
+    }
+  };
+
+  const handleReplaceLinkedCard = (replacement: KingdomCard) => {
+    if (!kingdom || !linkedPickItem) return;
+    const next = replaceLinkedCard(
+      kingdom,
+      linkedPickItem.kind,
+      replacement,
+      activeExpansionSet,
+      activeHouseRules,
+    );
+    setState((prev) => ({ ...prev, currentKingdom: next }));
+    setLinkedPickItem(null);
+    showToast(`Set ${linkedPickItem.label} to ${replacement.name}`);
+  };
+
+  const handleSwapDruidBoon = (boonIndex: number) => {
+    if (!kingdom) return;
+    const next = swapDruidBoon(kingdom, boonIndex);
+    setState((prev) => ({ ...prev, currentKingdom: next }));
+  };
+
+  const handleReplaceDruidBoon = (boonIndex: number, newBoon: string) => {
+    if (!kingdom) return;
+    const next = replaceDruidBoon(kingdom, boonIndex, newBoon);
+    setState((prev) => ({ ...prev, currentKingdom: next }));
   };
 
   const handleSaveKingdom = (data: { name: string; rating: KingdomRating; notes: string }) => {
@@ -589,6 +635,10 @@ export default function App() {
                 kingdom={kingdom}
                 onToggleColony={handleToggleColony}
                 onToggleShelters={handleToggleShelters}
+                onSwapLinkedCard={handleSwapLinkedCard}
+                onOpenPickLinkedCard={(item) => setLinkedPickItem(item)}
+                onSwapDruidBoon={handleSwapDruidBoon}
+                onReplaceDruidBoon={handleReplaceDruidBoon}
               />
             )}
           </>
@@ -632,6 +682,17 @@ export default function App() {
           houseRules={activeHouseRules}
           onSelect={handleManualReplace}
           onClose={() => setManualPickCardId(null)}
+        />
+      )}
+
+      {kingdom && linkedPickItem && (
+        <LinkedPickModal
+          kingdom={kingdom}
+          linkedItem={linkedPickItem}
+          expansionSet={activeExpansionSet}
+          houseRules={activeHouseRules}
+          onSelect={handleReplaceLinkedCard}
+          onClose={() => setLinkedPickItem(null)}
         />
       )}
 

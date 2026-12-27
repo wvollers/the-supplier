@@ -139,6 +139,7 @@ export function compileSetupChecklist(
   prophecy: LandscapeCard | undefined,
   useColony: boolean,
   useShelters: boolean,
+  druidBoons?: readonly string[],
 ): SetupChecklistItem[] {
   const map = new Map<string, SetupChecklistItem>();
 
@@ -199,6 +200,47 @@ export function compileSetupChecklist(
     for (const dep of prophecy.setup ?? []) {
       addDep(dep, prophecy.name);
     }
+  }
+
+  // Smart Druid / Boons / Will-o'-Wisp handling:
+  // If Druid is the ONLY Fate card, only set aside its 3 Boons and only include Will-o'-Wisp
+  // when "The Swamp's Gift" is one of those 3 Boons.
+  const allInvolvedCards = [...cards, ...linkedCards.map((l) => l.card)];
+  const hasDruid = allInvolvedCards.some((c) => c.linkedSelection === 'druid-boons');
+  const otherFateCards = allInvolvedCards.filter(
+    (c) => c.types.includes('Fate') && c.linkedSelection !== 'druid-boons',
+  );
+
+  if (hasDruid && druidBoons && druidBoons.length > 0) {
+    addDep(
+      {
+        kind: 'deck',
+        name: '3 Set-Aside Boons',
+        detail: druidBoons.join(', '),
+      },
+      'Druid',
+    );
+    if (druidBoons.includes("The Swamp's Gift")) {
+      addDep(
+        {
+          kind: 'non-supply',
+          name: "Will-o'-Wisp",
+          detail: "Needed for The Swamp's Gift",
+        },
+        "Druid (The Swamp's Gift)",
+      );
+    }
+  }
+
+  if (otherFateCards.length > 0) {
+    addDep(
+      {
+        kind: 'non-supply',
+        name: "Will-o'-Wisp",
+        detail: "Needed for The Swamp's Gift in the Boons deck",
+      },
+      otherFateCards.map((c) => c.name).join(', '),
+    );
   }
 
   return Array.from(map.values()).sort((a, b) => {
@@ -467,6 +509,7 @@ export function resolveOfficialSetup(options: ResolveSetupOptions): GeneratedKin
     prophecy,
     useColony,
     useShelters,
+    druidBoons,
   );
 
   return {
@@ -507,6 +550,7 @@ export function updateBaseCardOverrides(
     kingdom.prophecy,
     useColony,
     useShelters,
+    kingdom.druidBoons,
   );
   return {
     ...kingdom,
@@ -514,5 +558,153 @@ export function updateBaseCardOverrides(
     useShelters,
     setupChecklist,
   };
+}
+
+export function getLinkedCardPredicate(
+  kind: LinkedCardAssignment['kind'],
+): (card: KingdomCard) => boolean {
+  switch (kind) {
+    case 'bane':
+      return (c) => hasExactCoinCost(c, 2, 3);
+    case 'mouse':
+      return (c) => hasExactCoinCost(c, 2, 3) && c.types.includes('Action');
+    case 'ferryman':
+      return (c) => hasExactCoinCost(c, 3, 4);
+    case 'riverboat':
+      return (c) =>
+        hasExactCoinCost(c, 5, 5) && c.types.includes('Action') && !c.types.includes('Duration');
+    case 'approaching-army':
+      return (c) => c.types.includes('Attack');
+  }
+}
+
+/**
+ * Returns all legally eligible cards in the active Expansion Set for a linked card slot
+ * (excluding cards already in the 10-card Supply or other linked slots).
+ */
+export function getEligibleLinkedCards(
+  kind: LinkedCardAssignment['kind'],
+  kingdom: GeneratedKingdom,
+  expansionSet: ExpansionSetPreset,
+  excludeCurrentSlotCard = true,
+): KingdomCard[] {
+  const predicate = getLinkedCardPredicate(kind);
+  const excludedIds = new Set<string>(kingdom.cards.map((c) => c.id));
+  for (const linked of kingdom.linkedCards) {
+    if (excludeCurrentSlotCard || linked.kind !== kind) {
+      excludedIds.add(linked.card.id);
+    }
+  }
+  return getEligibleCardsForExpansionSet(expansionSet)
+    .filter((c) => !excludedIds.has(c.id) && predicate(c))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Replaces a linked card (Bane, Mouse, Ferryman, Riverboat, Approaching Army)
+ * and cleanly recalculates setup checklist & auto-triggered Allies/Prophecies.
+ */
+export function replaceLinkedCard(
+  kingdom: GeneratedKingdom,
+  kind: LinkedCardAssignment['kind'],
+  replacementCard: KingdomCard,
+  expansionSet: ExpansionSetPreset,
+  houseRules: HouseRulesPreset,
+  rng: RngFn = cryptoRandom,
+): GeneratedKingdom {
+  const nextLinked = kingdom.linkedCards.map((item) =>
+    item.kind === kind ? { ...item, card: replacementCard } : item,
+  );
+  return resolveOfficialSetup({
+    cards: kingdom.cards,
+    expansionSet,
+    houseRules,
+    ruleEvaluations: kingdom.ruleEvaluations,
+    relaxedSoftRules: kingdom.relaxedSoftRules,
+    preserve: {
+      landscapes: kingdom.landscapes,
+      ally: kingdom.ally,
+      prophecy: kingdom.prophecy,
+      linkedCards: nextLinked,
+      traitAssignments: kingdom.traitAssignments,
+      obeliskTargetCardId: kingdom.obeliskTargetCardId,
+      druidBoons: kingdom.druidBoons,
+      useColony: kingdom.useColony,
+      useShelters: kingdom.useShelters,
+    },
+    rng,
+  });
+}
+
+/**
+ * 1-tap random swap for a linked card slot (prefers unbanned eligible cards).
+ */
+export function swapLinkedCard(
+  kingdom: GeneratedKingdom,
+  kind: LinkedCardAssignment['kind'],
+  expansionSet: ExpansionSetPreset,
+  houseRules: HouseRulesPreset,
+  rng: RngFn = cryptoRandom,
+): { ok: true; kingdom: GeneratedKingdom; swappedIn: KingdomCard } | { ok: false; reason: string } {
+  const allEligible = getEligibleLinkedCards(kind, kingdom, expansionSet, true);
+  const bannedIds = new Set(houseRules.bannedCardIds);
+  const unbanned = allEligible.filter((c) => !bannedIds.has(c.id));
+  const pool = unbanned.length > 0 ? unbanned : allEligible;
+  const picked = pickRandom(pool, rng);
+  if (!picked) {
+    return { ok: false, reason: 'No other eligible cards are available in this Collection for that slot.' };
+  }
+  const next = replaceLinkedCard(kingdom, kind, picked, expansionSet, houseRules, rng);
+  return { ok: true, kingdom: next, swappedIn: picked };
+}
+
+/**
+ * Replaces one of Druid's 3 set-aside Boons and immediately updates the Setup Checklist
+ * (automatically adding or removing Will-o'-Wisp if The Swamp's Gift changes).
+ */
+export function replaceDruidBoon(
+  kingdom: GeneratedKingdom,
+  boonIndex: number,
+  newBoon: string,
+): GeneratedKingdom {
+  if (!kingdom.druidBoons || boonIndex < 0 || boonIndex >= kingdom.druidBoons.length) {
+    return kingdom;
+  }
+  const nextBoons = [...kingdom.druidBoons];
+  nextBoons[boonIndex] = newBoon;
+
+  const setupChecklist = compileSetupChecklist(
+    kingdom.cards,
+    kingdom.linkedCards,
+    kingdom.landscapes,
+    kingdom.ally,
+    kingdom.prophecy,
+    kingdom.useColony,
+    kingdom.useShelters,
+    nextBoons,
+  );
+  return {
+    ...kingdom,
+    druidBoons: nextBoons,
+    setupChecklist,
+  };
+}
+
+/**
+ * 1-tap random swap for one of Druid's 3 set-aside Boons.
+ */
+export function swapDruidBoon(
+  kingdom: GeneratedKingdom,
+  boonIndex: number,
+  rng: RngFn = cryptoRandom,
+): GeneratedKingdom {
+  if (!kingdom.druidBoons || boonIndex < 0 || boonIndex >= kingdom.druidBoons.length) {
+    return kingdom;
+  }
+  const currentSet = new Set(kingdom.druidBoons);
+  const remaining = NOCTURNE_BOONS.filter((b) => !currentSet.has(b));
+  const picked = pickRandom(remaining, rng);
+  if (!picked) return kingdom;
+  return replaceDruidBoon(kingdom, boonIndex, picked);
 }
 

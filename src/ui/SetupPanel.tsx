@@ -5,11 +5,19 @@ import {
   ClipboardCopy,
   Info,
   Layers,
+  RefreshCw,
+  Search,
   Sparkles,
   Square,
 } from 'lucide-react';
+import { NOCTURNE_BOONS } from '../data/catalog';
 import { formatKingdomAsText } from '../engine/formatText';
-import type { GeneratedKingdom, LandscapeCard, SetupItemKind } from '../types/dominion';
+import type {
+  GeneratedKingdom,
+  LandscapeCard,
+  LinkedCardAssignment,
+  SetupItemKind,
+} from '../types/dominion';
 import { CostBadge } from './CostBadge';
 import { getCardVisualTheme, LANDSCAPE_COLORS } from './cardColors';
 
@@ -17,6 +25,10 @@ interface SetupPanelProps {
   kingdom: GeneratedKingdom;
   onToggleColony: () => void;
   onToggleShelters: () => void;
+  onSwapLinkedCard: (kind: LinkedCardAssignment['kind']) => void;
+  onOpenPickLinkedCard: (linked: LinkedCardAssignment) => void;
+  onSwapDruidBoon: (boonIndex: number) => void;
+  onReplaceDruidBoon: (boonIndex: number, newBoon: string) => void;
 }
 
 const KIND_BADGE_LABELS: Record<SetupItemKind, string> = {
@@ -63,7 +75,15 @@ function LandscapeTile({ landscape, subtitle }: { landscape: LandscapeCard; subt
   );
 }
 
-export function SetupPanel({ kingdom, onToggleColony, onToggleShelters }: SetupPanelProps) {
+export function SetupPanel({
+  kingdom,
+  onToggleColony,
+  onToggleShelters,
+  onSwapLinkedCard,
+  onOpenPickLinkedCard,
+  onSwapDruidBoon,
+  onReplaceDruidBoon,
+}: SetupPanelProps) {
   const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
 
@@ -162,22 +182,84 @@ export function SetupPanel({ kingdom, onToggleColony, onToggleShelters }: SetupP
                     </span>
                   </div>
                   <p className="text-xs leading-snug">{linked.card.text}</p>
+                  <div className="flex items-center justify-end gap-1.5 pt-1.5 mt-1 border-t border-black/10">
+                    <button
+                      type="button"
+                      onClick={() => onSwapLinkedCard(linked.kind)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        theme.isDark
+                          ? 'text-slate-200 hover:bg-white/10'
+                          : 'text-slate-700 hover:bg-slate-900/10'
+                      }`}
+                      title={`Swap ${linked.label} with another eligible random card`}
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      Swap
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenPickLinkedCard(linked)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        theme.isDark
+                          ? 'text-slate-200 hover:bg-white/10'
+                          : 'text-slate-700 hover:bg-slate-900/10'
+                      }`}
+                      title={`Choose a specific ${linked.label} manually`}
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      Pick
+                    </button>
+                  </div>
                 </div>
               );
             })}
 
             {kingdom.druidBoons && kingdom.druidBoons.length > 0 && (
-              <div className="rounded-xl border border-amber-400/40 bg-amber-950/40 p-3">
+              <div className="rounded-xl border border-amber-400/40 bg-amber-950/40 p-3 space-y-2">
                 <p className="text-xs font-bold uppercase tracking-wider text-amber-200">
                   Druid — 3 Set-Aside Boons
                 </p>
-                <ul className="mt-1.5 space-y-1 text-sm text-amber-50">
-                  {kingdom.druidBoons.map((boon) => (
-                    <li key={boon} className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
-                      {boon}
-                    </li>
-                  ))}
+                <ul className="space-y-1.5 text-sm text-amber-50">
+                  {kingdom.druidBoons.map((boon, idx) => {
+                    const otherSelected = new Set(
+                      kingdom.druidBoons!.filter((_, i) => i !== idx),
+                    );
+                    const availableOptions = NOCTURNE_BOONS.filter(
+                      (b) => !otherSelected.has(b),
+                    );
+                    return (
+                      <li
+                        key={`${idx}-${boon}`}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-amber-300/20 bg-black/20 px-2.5 py-1.5"
+                      >
+                        <select
+                          value={boon}
+                          onChange={(e) => onReplaceDruidBoon(idx, e.target.value)}
+                          aria-label={`Druid Boon ${idx + 1}`}
+                          className="flex-1 bg-transparent text-xs sm:text-sm font-semibold text-amber-50 focus:outline-none cursor-pointer"
+                        >
+                          {availableOptions.map((opt) => (
+                            <option
+                              key={opt}
+                              value={opt}
+                              className="bg-[#1b2a40] text-amber-50"
+                            >
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => onSwapDruidBoon(idx)}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-amber-200 hover:bg-white/10 transition cursor-pointer shrink-0"
+                          title="Replace with a random unused Boon"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          Swap
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}
