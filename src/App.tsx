@@ -142,7 +142,31 @@ export default function App() {
   };
 
   const handleSelectHouseRules = (nextId: string, switchToTable = false) => {
-    setState((prev) => ({ ...prev, activeHouseRulesId: nextId }));
+    const nextRules = state.houseRules.find((r) => r.id === nextId) ?? state.houseRules[0];
+    setState((prev) => {
+      let nextKingdom = prev.currentKingdom;
+      if (nextKingdom) {
+        const nextColony =
+          nextRules.colonyRule === 'always'
+            ? true
+            : nextRules.colonyRule === 'never'
+              ? false
+              : nextKingdom.useColony;
+        const nextShelters =
+          nextRules.sheltersRule === 'always'
+            ? true
+            : nextRules.sheltersRule === 'never'
+              ? false
+              : nextKingdom.useShelters;
+        if (nextColony !== nextKingdom.useColony || nextShelters !== nextKingdom.useShelters) {
+          nextKingdom = updateBaseCardOverrides(nextKingdom, {
+            useColony: nextColony,
+            useShelters: nextShelters,
+          });
+        }
+      }
+      return { ...prev, activeHouseRulesId: nextId, currentKingdom: nextKingdom };
+    });
     setConflicts([]);
     if (switchToTable) setActiveTab('table');
   };
@@ -346,11 +370,38 @@ export default function App() {
 
   const liveRuleEvaluations = useMemo(() => {
     if (!kingdom) return [];
-    return evaluateBalanceRules(
-      kingdom.cards,
-      activeHouseRules.balanceRules,
-      activeHouseRules.costRangeRule,
-    ).evaluations;
+    const evals = [
+      ...evaluateBalanceRules(
+        kingdom.cards,
+        activeHouseRules.balanceRules,
+        activeHouseRules.costRangeRule,
+      ).evaluations,
+    ];
+    if (activeHouseRules.colonyRule !== 'official') {
+      const want = activeHouseRules.colonyRule === 'always';
+      evals.push({
+        ruleId: 'rule-colony',
+        metric: 'costRange',
+        label: want ? 'Platinum & Colony: Always' : 'Platinum & Colony: Never',
+        priority: 'required',
+        satisfied: kingdom.useColony === want,
+        actualCount: kingdom.useColony ? 1 : 0,
+        summary: kingdom.useColony ? 'Currently ON' : 'Currently OFF',
+      });
+    }
+    if (activeHouseRules.sheltersRule !== 'official') {
+      const want = activeHouseRules.sheltersRule === 'always';
+      evals.push({
+        ruleId: 'rule-shelters',
+        metric: 'costRange',
+        label: want ? 'Shelters: Always' : 'Shelters: Never',
+        priority: 'required',
+        satisfied: kingdom.useShelters === want,
+        actualCount: kingdom.useShelters ? 1 : 0,
+        summary: kingdom.useShelters ? 'Currently ON' : 'Currently OFF',
+      });
+    }
+    return evals;
   }, [kingdom, activeHouseRules]);
 
   const mechanicCounts = useMemo(() => {
